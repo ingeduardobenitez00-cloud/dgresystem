@@ -43,7 +43,7 @@ export function useDocOnce<T = any>(
       return;
     }
 
-    // GOBERNADOR DE LECTURAS
+    // GOBERNADOR DE LECTURAS (Deduplicado para lecturas simultáneas)
     const now = Date.now();
     const gov = governor.get(docPath) || { count: 0, lastTime: now };
     
@@ -55,7 +55,7 @@ export function useDocOnce<T = any>(
     }
     governor.set(docPath, gov);
 
-    if (gov.count > 10) {
+    if (gov.count > 30) {
       console.error(`%c SISTEMA - BLOQUEO DE SEGURIDAD: Se detectó un posible bucle de renders para el documento: [${docPath}]. Deteniendo lecturas.`, "color: white; background: #e11d48; font-weight: bold; padding: 4px; border-radius: 4px;");
       setError(new Error("Seguridad de Facturación: Se detuvieron las lecturas debido a repetición excesiva."));
       setIsLoading(false);
@@ -66,7 +66,15 @@ export function useDocOnce<T = any>(
     setError(null);
 
     try {
-      const snapshot = await getDoc(memoizedDocRef);
+      // Deduplicar llamadas simultáneas al mismo documento en vuelo
+      let pending = inFlightDocs.get(docPath);
+      if (!pending) {
+        pending = getDoc(memoizedDocRef).finally(() => {
+          inFlightDocs.delete(docPath);
+        });
+        inFlightDocs.set(docPath, pending);
+      }
+      const snapshot = await pending;
       if (snapshot.exists()) {
         const newData = { ...(snapshot.data() as T), id: snapshot.id };
         setData(prev => {
@@ -103,5 +111,6 @@ export function useDocOnce<T = any>(
   return { data, isLoading, error, refetch: fetchData, setData };
 }
 
-// Registro global de lecturas para detección de bucles
+// Registro global de lecturas para detección de bucles y deduplicación en vuelo
 const governor = new Map<string, { count: number, lastTime: number }>();
+const inFlightDocs = new Map<string, Promise<any>>();

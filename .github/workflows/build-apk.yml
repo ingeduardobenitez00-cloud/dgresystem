@@ -41,6 +41,13 @@ jobs:
             fi
           done
 
+      - name: Preparar directorio webDir de la APK (apk-web)
+        run: |
+          mkdir -p apk-web
+          cp android/app/src/main/assets/public/index.html apk-web/index.html
+          cp public/logo1.png apk-web/logo1.png
+          cp public/manifest.json apk-web/manifest.json
+
       - name: Sincronizar Capacitor con Android
         run: npx cap sync android
 

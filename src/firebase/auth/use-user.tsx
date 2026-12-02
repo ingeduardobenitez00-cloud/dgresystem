@@ -1,8 +1,6 @@
 'use client';
 import { useMemo } from 'react';
-import { useFirebase, useMemoFirebase } from '../provider';
-import { useDocOnce } from '../firestore/use-doc-once';
-import { doc } from 'firebase/firestore';
+import { useFirebase } from '../provider';
 import { type User } from 'firebase/auth';
 
 export interface UserProfile {
@@ -72,14 +70,16 @@ export interface UserHookResult {
 }
 
 export const useUser = (): UserHookResult => {
-  const { user: authUser, isUserLoading: isAuthLoading, userError: authError, firestore } = useFirebase();
+  const {
+    user: authUser,
+    isUserLoading: isAuthLoading,
+    userError: authError,
+    userProfile,
+    isProfileLoading,
+    profileError,
+  } = useFirebase();
 
-  const userProfileDocRef = useMemoFirebase(() => {
-    if (!firestore || !authUser?.uid) return null;
-    return doc(firestore, 'users', authUser.uid);
-  }, [firestore, authUser?.uid]);
-
-  const { data: profileData, isLoading: isProfileLoading, error: profileError } = useDocOnce<UserProfile>(userProfileDocRef);
+  const profileData = userProfile as (UserProfile & { id: string }) | null;
   
   const email = authUser?.email?.toLowerCase() || '';
   const isOwner = [

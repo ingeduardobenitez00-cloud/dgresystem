@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { S3Client, PutObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
 
+export const dynamic = 'force-dynamic';
+
 const R2_ACCOUNT_ID = process.env.R2_ACCOUNT_ID || 'ffeb1d04d4872bb543ced40df952b692';
 const R2_ACCESS_KEY_ID = process.env.R2_ACCESS_KEY_ID || '4031d284cdb251fd98ee4c60f49346b3';
 const R2_SECRET_ACCESS_KEY = process.env.R2_SECRET_ACCESS_KEY || '0af5f8f3d1ed9bc360e3ec04cfc1cf52d94a7ce0e2c41444e5ed4ab929b609c7';

@@ -1,7 +1,7 @@
 {
   "appId": "py.gov.dgrec.sistema",
   "appName": "DD-DGRE-REC",
-  "webDir": "public",
+  "webDir": "apk-web",
   "bundledWebRuntime": false,
   "server": {
     "androidScheme": "https",

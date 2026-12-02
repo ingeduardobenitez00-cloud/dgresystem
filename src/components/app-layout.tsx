@@ -22,7 +22,7 @@ import {
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading, userError, isProfileLoading } = useUser();
-  const { auth, firestore } = useFirebase();
+  const { auth, firestore, refreshUserProfile } = useFirebase();
   const pathname = usePathname();
   const router = useRouter();
   
@@ -185,18 +185,47 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }, [user, isUserLoading, isPublicRoute, pathname, router, mounted]);
 
   if (userError && mounted) {
+    const errCode = (userError as any)?.code || '';
+    const errDetail = errCode || userError.message || 'desconocido';
     return (
       <div className="flex min-h-screen w-full flex-col items-center justify-center p-6 text-center space-y-6 bg-background">
         <AlertTriangle className="h-12 w-12 text-destructive" />
         <div className="space-y-2">
           <h2 className="text-xl font-black uppercase text-primary">Error de Sincronización</h2>
           <p className="text-sm text-muted-foreground max-w-sm mx-auto">
-            No se pudo establecer conexión con el servidor de seguridad.
+            No se pudo establecer conexión con el servidor de seguridad. Verifique su conexión a internet e intente nuevamente.
+          </p>
+          <p className="text-[11px] font-mono text-muted-foreground/80 bg-muted/60 px-3 py-1.5 rounded-lg inline-block max-w-md break-words">
+            Detalle técnico: {errDetail}
           </p>
         </div>
-        <Button onClick={() => window.location.reload()} className="h-12 px-8 font-black uppercase">
-          <RefreshCw className="mr-2 h-4 w-4" /> Reintentar Inicio
-        </Button>
+        <div className="flex flex-col sm:flex-row items-center gap-3">
+          <Button
+            onClick={async () => {
+              if (user) {
+                await refreshUserProfile();
+              } else {
+                window.location.reload();
+              }
+            }}
+            className="h-12 px-8 font-black uppercase"
+          >
+            <RefreshCw className="mr-2 h-4 w-4" /> Reintentar Inicio
+          </Button>
+          <Button
+            variant="outline"
+            onClick={async () => {
+              try {
+                if (typeof window !== 'undefined') window.sessionStorage.clear();
+                await auth.signOut();
+              } catch {}
+              window.location.href = '/login';
+            }}
+            className="h-12 px-6 font-black uppercase text-xs"
+          >
+            <LogOut className="mr-2 h-4 w-4" /> Cerrar Sesión
+          </Button>
+        </div>
       </div>
     );
   }

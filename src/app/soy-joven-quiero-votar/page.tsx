@@ -389,32 +389,14 @@ export default function SoyJovenQuieroVotarPage() {
       return;
     }
 
-    if (!fotoSolicitudSalida) {
-      toast({
-        variant: 'destructive',
-        title: 'Falta el Formulario Físico de Solicitud de Salida',
-        description: 'Debe adjuntar o capturar la imagen del formulario físico de solicitud de salida.',
-      });
-      return;
-    }
-
-    if (fotosActividad.length === 0) {
-      toast({
-        variant: 'destructive',
-        title: 'Faltan fotos de la actividad',
-        description: 'Adjunte al menos 1 fotografía de la actividad realizada en los colegios.',
-      });
-      return;
-    }
-
     setIsSubmitting(true);
     try {
       const idBatch = Date.now();
       const distPath = formData.distrito.replace(/\s+/g, '_') || 'general';
 
-      // 1. Subir imagen del formulario físico de solicitud de salida si es base64 nueva
-      let uploadedSalidaUrl = fotoSolicitudSalida;
-      if (fotoSolicitudSalida.startsWith('data:')) {
+      // 1. Subir imagen del formulario físico de solicitud de salida si existe y es base64 nueva (Opcional)
+      let uploadedSalidaUrl = fotoSolicitudSalida || '';
+      if (fotoSolicitudSalida && fotoSolicitudSalida.startsWith('data:')) {
         try {
           uploadedSalidaUrl = await uploadFile(
             `soy-joven/${distPath}/${idBatch}_solicitud_salida.jpg`,
@@ -425,20 +407,23 @@ export default function SoyJovenQuieroVotarPage() {
         }
       }
 
-      // 2. Subir fotos de la actividad realizada
-      const uploadedActividadUrls = await Promise.all(
-        fotosActividad.map(async (foto, idx) => {
-          if (!foto.startsWith('data:')) return foto;
-          try {
-            return await uploadFile(
-              `soy-joven/${distPath}/${idBatch}_actividad_${idx}.jpg`,
-              foto
-            );
-          } catch {
-            return foto;
-          }
-        })
-      );
+      // 2. Subir fotos de la actividad realizada si existen (Opcional)
+      const uploadedActividadUrls =
+        fotosActividad.length > 0
+          ? await Promise.all(
+              fotosActividad.map(async (foto, idx) => {
+                if (!foto.startsWith('data:')) return foto;
+                try {
+                  return await uploadFile(
+                    `soy-joven/${distPath}/${idBatch}_actividad_${idx}.jpg`,
+                    foto
+                  );
+                } catch {
+                  return foto;
+                }
+              })
+            )
+          : [];
 
       const fechaDesdeStr = format(dateRange.from, 'yyyy-MM-dd');
       const fechaHastaStr = format(dateRange.to || dateRange.from, 'yyyy-MM-dd');
@@ -656,68 +641,70 @@ export default function SoyJovenQuieroVotarPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F8F9FA]">
+    <div className="flex min-h-screen flex-col bg-[#F8F9FA] overflow-x-hidden">
       <Header title="Campaña Soy Joven, Quiero Votar" />
 
-      <main className="flex-1 p-4 md:p-8 max-w-7xl mx-auto w-full space-y-8">
+      <main className="flex-1 px-2.5 py-3 sm:p-5 md:p-8 max-w-7xl mx-auto w-full space-y-4 sm:space-y-6">
         {/* Encabezado del Módulo */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-6 rounded-[2rem] shadow-sm border">
-          <div className="flex items-start gap-4">
-            <div className="h-14 w-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-              <GraduationCap className="h-7 w-7" />
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3.5 sm:gap-4 bg-white p-3.5 sm:p-5 md:p-6 rounded-2xl sm:rounded-[2rem] shadow-sm border">
+          <div className="flex items-start gap-3 sm:gap-4 min-w-0 w-full md:w-auto">
+            <div className="h-10 w-10 sm:h-14 sm:w-14 rounded-xl sm:rounded-2xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+              <GraduationCap className="h-5 w-5 sm:h-7 sm:w-7" />
             </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <Badge className="bg-emerald-600 hover:bg-emerald-600 text-white text-[9px] font-black uppercase px-2.5 py-0.5">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                <Badge className="bg-emerald-600 hover:bg-emerald-600 text-white text-[8px] sm:text-[9px] font-black uppercase px-2 py-0.5">
                   CAMPAÑA NACIONAL JUVENIL
                 </Badge>
                 {editingId && (
-                  <Badge variant="outline" className="border-amber-500 text-amber-700 bg-amber-50 text-[9px] font-black uppercase">
+                  <Badge variant="outline" className="border-amber-500 text-amber-700 bg-amber-50 text-[8px] sm:text-[9px] font-black uppercase">
                     MODO EDICIÓN ACTIVO
                   </Badge>
                 )}
               </div>
-              <h1 className="text-2xl md:text-3xl font-black tracking-tight text-[#1A1A1A] uppercase mt-1">
+              <h1 className="text-base sm:text-2xl md:text-3xl font-black tracking-tight text-[#1A1A1A] uppercase mt-1 leading-tight break-words">
                 Informe Campaña &ldquo;Soy Joven, Quiero Votar&rdquo;
               </h1>
-              <p className="text-muted-foreground text-xs font-bold uppercase mt-0.5">
-                Reporte de Colegios Visitados, Formularios Entregados, Formularios Retirados y Respaldo Fotográfico
+              <p className="text-muted-foreground text-[10px] sm:text-xs font-bold uppercase mt-0.5 leading-snug">
+                Colegios Visitados, Formularios Entregados, Retirados y Respaldo Fotográfico
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-2 w-full md:w-auto">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 w-full md:w-auto">
             <Button
               variant={activeTab === 'nuevo' ? 'default' : 'outline'}
               onClick={() => setActiveTab('nuevo')}
-              className="font-black uppercase text-[10px] h-11 rounded-xl gap-2 flex-1 md:flex-initial"
+              className="font-black uppercase text-[10px] h-10 sm:h-11 px-2.5 sm:px-4 rounded-xl gap-1.5 w-full sm:w-auto"
             >
-              <Plus className="h-4 w-4" />
-              {editingId ? 'Editando Informe' : 'Cargar Informe'}
+              <Plus className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{editingId ? 'Editando' : 'Cargar Informe'}</span>
             </Button>
             <Button
               variant={activeTab === 'historial' ? 'default' : 'outline'}
               onClick={() => setActiveTab('historial')}
-              className="font-black uppercase text-[10px] h-11 rounded-xl gap-2 flex-1 md:flex-initial"
+              className="font-black uppercase text-[10px] h-10 sm:h-11 px-2.5 sm:px-4 rounded-xl gap-1.5 w-full sm:w-auto"
             >
-              <History className="h-4 w-4" />
-              Historial ({informesList?.length || 0})
+              <History className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">Historial ({informesList?.length || 0})</span>
             </Button>
-            <Link href="/reporte-soy-joven">
+            <Link href="/reporte-soy-joven" className="w-full sm:w-auto">
               <Button
                 variant="outline"
-                className="font-black uppercase text-[10px] border-2 border-emerald-600 text-emerald-700 hover:bg-emerald-50 gap-2 h-11 shadow-sm rounded-xl"
+                className="font-black uppercase text-[10px] border-2 border-emerald-600 text-emerald-700 hover:bg-emerald-50 gap-1.5 h-10 sm:h-11 px-2.5 sm:px-4 shadow-sm rounded-xl w-full"
               >
-                <School className="h-4 w-4" /> Monitor por Depto / Distrito
+                <School className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Monitor Depto/Dist.</span>
               </Button>
             </Link>
             {activeTab === 'nuevo' && (
               <Button
                 variant="outline"
-                className="font-black uppercase text-[10px] border-2 gap-2 h-11 shadow-sm rounded-xl"
+                className="font-black uppercase text-[10px] border-2 gap-1.5 h-10 sm:h-11 px-2.5 sm:px-4 shadow-sm rounded-xl w-full sm:w-auto"
                 onClick={() => generatePDF()}
               >
-                <FileDown className="h-4 w-4" /> PDF para Firma
+                <FileDown className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">PDF para Firma</span>
               </Button>
             )}
           </div>
@@ -725,18 +712,18 @@ export default function SoyJovenQuieroVotarPage() {
 
         {/* ==================== PESTAÑA 1: CARGAR / EDITAR INFORME ==================== */}
         {activeTab === 'nuevo' && (
-          <Card className="border-none shadow-xl rounded-[2rem] bg-white overflow-hidden">
-            <CardContent className="p-6 md:p-10 space-y-10">
+          <Card className="border-none shadow-xl rounded-2xl sm:rounded-[2rem] bg-white overflow-hidden">
+            <CardContent className="p-3.5 sm:p-6 md:p-10 space-y-6 sm:space-y-8">
               {editingId && (
-                <div className="flex items-center justify-between p-4 rounded-2xl bg-amber-50 border border-amber-200">
-                  <p className="text-xs font-black uppercase text-amber-900">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-amber-50 border border-amber-200">
+                  <p className="text-[11px] sm:text-xs font-black uppercase text-amber-900">
                     Estás editando un informe existente. Guarda los cambios o cancela para crear uno nuevo.
                   </p>
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={resetForm}
-                    className="font-black uppercase text-[10px] border-amber-400 text-amber-900"
+                    className="font-black uppercase text-[10px] border-amber-400 text-amber-900 w-full sm:w-auto shrink-0"
                   >
                     Cancelar Edición
                   </Button>
@@ -744,36 +731,38 @@ export default function SoyJovenQuieroVotarPage() {
               )}
 
               {/* 1. FECHA Y JURISDICCIÓN */}
-              <div className="space-y-4">
-                <div className="flex items-center gap-4">
-                  <h3 className="font-black uppercase text-xs text-primary tracking-widest">
+              <div className="space-y-3 sm:space-y-4">
+                <div className="flex items-center gap-2.5 sm:gap-4">
+                  <h3 className="font-black uppercase text-[11px] sm:text-xs text-primary tracking-wider sm:tracking-widest">
                     1. Fecha y Jurisdicción del Reporte
                   </h3>
                   <div className="h-px bg-muted flex-1" />
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                  <div className="space-y-2">
-                    <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-5">
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-wider">
                       Fecha / Periodo de la Actividad *
                     </Label>
                     <Popover>
                       <PopoverTrigger asChild>
-                        <div className="h-12 w-full flex items-center px-4 font-bold border-2 rounded-xl bg-muted/10 cursor-pointer hover:bg-muted/20 transition-colors">
-                          <CalendarIcon className="mr-2 h-4 w-4 text-primary" />
-                          {dateRange?.from ? (
-                            dateRange.to && dateRange.to.getTime() !== dateRange.from.getTime() ? (
-                              `${format(dateRange.from, 'dd/MM/yyyy')} al ${format(dateRange.to, 'dd/MM/yyyy')}`
+                        <div className="h-11 sm:h-12 w-full flex items-center px-3 sm:px-4 text-xs sm:text-sm font-bold border-2 rounded-xl bg-muted/10 cursor-pointer hover:bg-muted/20 transition-colors min-w-0">
+                          <CalendarIcon className="mr-2 h-4 w-4 text-primary shrink-0" />
+                          <span className="truncate">
+                            {dateRange?.from ? (
+                              dateRange.to && dateRange.to.getTime() !== dateRange.from.getTime() ? (
+                                `${format(dateRange.from, 'dd/MM/yyyy')} al ${format(dateRange.to, 'dd/MM/yyyy')}`
+                              ) : (
+                                format(dateRange.from, 'dd/MM/yyyy')
+                              )
                             ) : (
-                              format(dateRange.from, 'dd/MM/yyyy')
-                            )
-                          ) : (
-                            <span className="text-muted-foreground/50">Seleccionar fecha...</span>
-                          )}
+                              <span className="text-muted-foreground/50">Seleccionar fecha...</span>
+                            )}
+                          </span>
                         </div>
                       </PopoverTrigger>
                       <PopoverContent
-                        className="w-auto p-0 border-none shadow-2xl rounded-2xl overflow-hidden"
+                        className="w-auto max-w-[calc(100vw-24px)] p-0 border-none shadow-2xl rounded-2xl overflow-hidden"
                         align="start"
                       >
                         <Calendar
@@ -788,8 +777,8 @@ export default function SoyJovenQuieroVotarPage() {
                     </Popover>
                   </div>
 
-                  <div className="space-y-2">
-                    <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest flex items-center gap-1.5">
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-wider flex items-center gap-1.5">
                       Departamento * {!canChangeDept && <Lock className="h-3 w-3 text-primary" />}
                     </Label>
                     {canChangeDept ? (
@@ -799,7 +788,7 @@ export default function SoyJovenQuieroVotarPage() {
                           setFormData((p) => ({ ...p, departamento: v, distrito: '' }))
                         }
                       >
-                        <SelectTrigger className="h-12 border-2 rounded-xl font-bold">
+                        <SelectTrigger className="h-11 sm:h-12 border-2 rounded-xl font-bold text-xs sm:text-sm">
                           <SelectValue placeholder="Selecciona un departamento" />
                         </SelectTrigger>
                         <SelectContent>
@@ -811,14 +800,14 @@ export default function SoyJovenQuieroVotarPage() {
                         </SelectContent>
                       </Select>
                     ) : (
-                      <div className="h-12 flex items-center px-4 font-bold border-2 rounded-xl bg-primary/5 border-primary/20 text-primary">
+                      <div className="h-11 sm:h-12 flex items-center px-3 sm:px-4 text-xs sm:text-sm font-bold border-2 rounded-xl bg-primary/5 border-primary/20 text-primary truncate">
                         {formData.departamento || profile?.departamento || 'No asignado'}
                       </div>
                     )}
                   </div>
 
-                  <div className="space-y-2">
-                    <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest flex items-center gap-1.5">
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-wider flex items-center gap-1.5">
                       Distrito * {!canChangeDist && <Lock className="h-3 w-3 text-primary" />}
                     </Label>
                     {canChangeDist ? (
@@ -827,7 +816,7 @@ export default function SoyJovenQuieroVotarPage() {
                         onValueChange={(v) => setFormData((p) => ({ ...p, distrito: v }))}
                         disabled={!formData.departamento}
                       >
-                        <SelectTrigger className="h-12 border-2 rounded-xl font-bold">
+                        <SelectTrigger className="h-11 sm:h-12 border-2 rounded-xl font-bold text-xs sm:text-sm">
                           <SelectValue placeholder="Selecciona un distrito" />
                         </SelectTrigger>
                         <SelectContent>
@@ -839,7 +828,7 @@ export default function SoyJovenQuieroVotarPage() {
                         </SelectContent>
                       </Select>
                     ) : (
-                      <div className="h-12 flex items-center px-4 font-bold border-2 rounded-xl bg-primary/5 border-primary/20 text-primary">
+                      <div className="h-11 sm:h-12 flex items-center px-3 sm:px-4 text-xs sm:text-sm font-bold border-2 rounded-xl bg-primary/5 border-primary/20 text-primary truncate">
                         {formData.distrito || profile?.distrito || 'No asignado'}
                       </div>
                     )}
@@ -848,30 +837,31 @@ export default function SoyJovenQuieroVotarPage() {
               </div>
 
               {/* 2. CANTIDADES NUMÉRICAS DE LA CAMPAÑA */}
-              <div className="space-y-6">
-                <div className="flex items-center gap-4">
-                  <h3 className="font-black uppercase text-xs text-primary tracking-widest">
+              <div className="space-y-4 sm:space-y-5">
+                <div className="flex items-center gap-2.5 sm:gap-4">
+                  <h3 className="font-black uppercase text-[11px] sm:text-xs text-primary tracking-wider sm:tracking-widest">
                     2. Indicadores Numéricos de la Campaña
                   </h3>
                   <div className="h-px bg-muted flex-1" />
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-5">
                   {/* Campo 1: Cantidad de Colegios Visitados */}
-                  <div className="p-6 rounded-3xl border-2 border-slate-200 bg-slate-50/60 space-y-3 hover:border-primary/40 transition-all">
-                    <div className="flex items-center justify-between">
-                      <span className="h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-                        <School className="h-5 w-5" />
+                  <div className="p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl border-2 border-slate-200 bg-slate-50/60 space-y-2 sm:space-y-3 hover:border-primary/40 transition-all">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="h-8 w-8 sm:h-10 sm:w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                        <School className="h-4 w-4 sm:h-5 sm:w-5" />
                       </span>
-                      <Badge variant="secondary" className="text-[9px] font-black uppercase">
+                      <Badge variant="secondary" className="text-[8px] sm:text-[9px] font-black uppercase">
                         CAMPO NUMÉRICO
                       </Badge>
                     </div>
-                    <Label className="text-xs font-black uppercase text-slate-900 block leading-snug">
+                    <Label className="text-[11px] sm:text-xs font-black uppercase text-slate-900 block leading-snug">
                       Cantidad de Colegios Visitados *
                     </Label>
                     <Input
                       type="number"
+                      inputMode="numeric"
                       min={0}
                       value={formData.colegios_visitados}
                       onChange={(e) =>
@@ -880,25 +870,26 @@ export default function SoyJovenQuieroVotarPage() {
                           colegios_visitados: Math.max(0, parseInt(e.target.value, 10) || 0),
                         }))
                       }
-                      className="h-14 text-2xl font-black text-center border-2 border-slate-300 bg-white rounded-2xl"
+                      className="h-11 sm:h-14 text-xl sm:text-2xl font-black text-center border-2 border-slate-300 bg-white rounded-xl sm:rounded-2xl"
                     />
                   </div>
 
                   {/* Campo 2: Cantidad de Formularios Entregados a los Colegios */}
-                  <div className="p-6 rounded-3xl border-2 border-blue-200 bg-blue-50/40 space-y-3 hover:border-blue-400 transition-all">
-                    <div className="flex items-center justify-between">
-                      <span className="h-10 w-10 rounded-xl bg-blue-600/10 text-blue-600 flex items-center justify-center">
-                        <FileText className="h-5 w-5" />
+                  <div className="p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl border-2 border-blue-200 bg-blue-50/40 space-y-2 sm:space-y-3 hover:border-blue-400 transition-all">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="h-8 w-8 sm:h-10 sm:w-10 rounded-xl bg-blue-600/10 text-blue-600 flex items-center justify-center shrink-0">
+                        <FileText className="h-4 w-4 sm:h-5 sm:w-5" />
                       </span>
-                      <Badge className="bg-blue-600 hover:bg-blue-600 text-white text-[9px] font-black uppercase">
+                      <Badge className="bg-blue-600 hover:bg-blue-600 text-white text-[8px] sm:text-[9px] font-black uppercase">
                         ENTREGADOS
                       </Badge>
                     </div>
-                    <Label className="text-xs font-black uppercase text-slate-900 block leading-snug">
+                    <Label className="text-[11px] sm:text-xs font-black uppercase text-slate-900 block leading-snug">
                       Cantidad de Formularios Entregados a los Colegios *
                     </Label>
                     <Input
                       type="number"
+                      inputMode="numeric"
                       min={0}
                       value={formData.formularios_entregados}
                       onChange={(e) =>
@@ -907,25 +898,26 @@ export default function SoyJovenQuieroVotarPage() {
                           formularios_entregados: Math.max(0, parseInt(e.target.value, 10) || 0),
                         }))
                       }
-                      className="h-14 text-2xl font-black text-center border-2 border-blue-300 bg-white rounded-2xl text-blue-950"
+                      className="h-11 sm:h-14 text-xl sm:text-2xl font-black text-center border-2 border-blue-300 bg-white rounded-xl sm:rounded-2xl text-blue-950"
                     />
                   </div>
 
                   {/* Campo 3: Cantidad de Formularios Completos Retirados de los Colegios */}
-                  <div className="p-6 rounded-3xl border-2 border-emerald-200 bg-emerald-50/40 space-y-3 hover:border-emerald-400 transition-all">
-                    <div className="flex items-center justify-between">
-                      <span className="h-10 w-10 rounded-xl bg-emerald-600/10 text-emerald-600 flex items-center justify-center">
-                        <FileCheck2 className="h-5 w-5" />
+                  <div className="p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl border-2 border-emerald-200 bg-emerald-50/40 space-y-2 sm:space-y-3 hover:border-emerald-400 transition-all">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="h-8 w-8 sm:h-10 sm:w-10 rounded-xl bg-emerald-600/10 text-emerald-600 flex items-center justify-center shrink-0">
+                        <FileCheck2 className="h-4 w-4 sm:h-5 sm:w-5" />
                       </span>
-                      <Badge className="bg-emerald-600 hover:bg-emerald-600 text-white text-[9px] font-black uppercase">
-                        RETIRADOS COMPLETOS ({efectividadActual}%)
+                      <Badge className="bg-emerald-600 hover:bg-emerald-600 text-white text-[8px] sm:text-[9px] font-black uppercase">
+                        RETIRADOS ({efectividadActual}%)
                       </Badge>
                     </div>
-                    <Label className="text-xs font-black uppercase text-slate-900 block leading-snug">
-                      Cantidad de Formularios Completos Retirados de los Colegios *
+                    <Label className="text-[11px] sm:text-xs font-black uppercase text-slate-900 block leading-snug">
+                      Cantidad de Formularios Completos Retirados *
                     </Label>
                     <Input
                       type="number"
+                      inputMode="numeric"
                       min={0}
                       value={formData.formularios_retirados}
                       onChange={(e) =>
@@ -934,15 +926,15 @@ export default function SoyJovenQuieroVotarPage() {
                           formularios_retirados: Math.max(0, parseInt(e.target.value, 10) || 0),
                         }))
                       }
-                      className="h-14 text-2xl font-black text-center border-2 border-emerald-300 bg-white rounded-2xl text-emerald-950"
+                      className="h-11 sm:h-14 text-xl sm:text-2xl font-black text-center border-2 border-emerald-300 bg-white rounded-xl sm:rounded-2xl text-emerald-950"
                     />
                   </div>
                 </div>
 
                 {/* Detalle opcional de colegios y observaciones */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
-                  <div className="space-y-2">
-                    <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-5 pt-1">
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-wider">
                       Nombres de los Colegios Visitados (Opcional)
                     </Label>
                     <Textarea
@@ -951,11 +943,11 @@ export default function SoyJovenQuieroVotarPage() {
                       onChange={(e) =>
                         setFormData((p) => ({ ...p, detalle_colegios: e.target.value }))
                       }
-                      className="min-h-[85px] border-2 rounded-2xl font-semibold uppercase text-xs"
+                      className="min-h-[72px] sm:min-h-[85px] border-2 rounded-xl sm:rounded-2xl font-semibold uppercase text-xs"
                     />
                   </div>
-                  <div className="space-y-2">
-                    <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-wider">
                       Observaciones Adicionales (Opcional)
                     </Label>
                     <Textarea
@@ -964,7 +956,7 @@ export default function SoyJovenQuieroVotarPage() {
                       onChange={(e) =>
                         setFormData((p) => ({ ...p, observaciones: e.target.value }))
                       }
-                      className="min-h-[85px] border-2 rounded-2xl font-semibold uppercase text-xs"
+                      className="min-h-[72px] sm:min-h-[85px] border-2 rounded-xl sm:rounded-2xl font-semibold uppercase text-xs"
                     />
                   </div>
                 </div>
@@ -972,33 +964,34 @@ export default function SoyJovenQuieroVotarPage() {
 
               <Separator />
 
-              {/* 3. IMAGEN DEL FORMULARIO FÍSICO DE SOLICITUD DE SALIDA */}
-              <div className="space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div className="flex items-center gap-3">
-                    <h3 className="font-black uppercase text-xs text-primary tracking-widest">
-                      3. Imagen del Formulario Físico de Solicitud de Salida *
+              {/* 3. IMAGEN DEL FORMULARIO FÍSICO DE SOLICITUD DE SALIDA (OPCIONAL) */}
+              <div className="space-y-3 sm:space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2">
+                  <div className="flex items-center flex-wrap gap-2">
+                    <h3 className="font-black uppercase text-[11px] sm:text-xs text-primary tracking-wider sm:tracking-widest">
+                      3. Imagen del Formulario Físico de Solicitud de Salida (Opcional)
                     </h3>
-                    <Badge variant="outline" className="text-[9px] font-black uppercase border-primary/30 text-primary">
-                      RESPALDO DOCUMENTAL
+                    <Badge variant="outline" className="text-[8px] sm:text-[9px] font-black uppercase border-primary/30 text-primary">
+                      OPCIONAL · RESPALDO
                     </Badge>
                   </div>
-                  <p className="text-[10px] font-bold text-muted-foreground uppercase">
-                    Suba o tome una foto legible del formulario físico firmado
+                  <p className="text-[9px] sm:text-[10px] font-bold text-muted-foreground uppercase">
+                    Si cuenta con el documento, suba o tome una foto legible
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center bg-muted/10 p-6 rounded-3xl border-2 border-dashed">
-                  <div className="md:col-span-5 space-y-3">
-                    <p className="text-xs font-bold text-slate-700 leading-relaxed">
-                      Adjunte la fotografía del <strong>Formulario Físico de Solicitud de Salida</strong> que respalda la visita institucional a los colegios.
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 sm:gap-6 items-center bg-muted/10 p-3.5 sm:p-6 rounded-2xl sm:rounded-3xl border-2 border-dashed">
+                  <div className="md:col-span-5 space-y-2.5 sm:space-y-3">
+                    <p className="text-[11px] sm:text-xs font-bold text-slate-700 leading-relaxed">
+                      Opcionalmente puede adjuntar la fotografía del <strong>Formulario Físico de Solicitud de Salida</strong> que respalda la visita institucional.
                     </p>
-                    <div className="flex flex-col sm:flex-row gap-3">
+                    <div className="grid grid-cols-2 gap-2 sm:gap-3">
                       <label
                         htmlFor="file-solicitud-salida"
-                        className="flex-1 flex items-center justify-center gap-2 h-12 border-2 border-primary bg-primary/5 text-primary rounded-xl cursor-pointer hover:bg-primary/10 transition-all font-black uppercase text-[10px] px-4"
+                        className="flex items-center justify-center gap-1.5 sm:gap-2 h-11 sm:h-12 border-2 border-primary bg-primary/5 text-primary rounded-xl cursor-pointer hover:bg-primary/10 transition-all font-black uppercase text-[10px] px-2 sm:px-4 text-center"
                       >
-                        <FileUp className="h-4 w-4" /> Subir Imagen
+                        <FileUp className="h-4 w-4 shrink-0" />
+                        <span className="truncate">Subir Imagen</span>
                         <Input
                           id="file-solicitud-salida"
                           type="file"
@@ -1010,10 +1003,11 @@ export default function SoyJovenQuieroVotarPage() {
                       <Button
                         type="button"
                         variant="outline"
-                        className="flex-1 h-12 border-2 rounded-xl font-black uppercase text-[10px] gap-2 bg-white"
+                        className="h-11 sm:h-12 border-2 rounded-xl font-black uppercase text-[10px] gap-1.5 sm:gap-2 bg-white px-2 sm:px-4 w-full"
                         onClick={() => startCamera('salida')}
                       >
-                        <Camera className="h-4 w-4" /> Tomar Foto
+                        <Camera className="h-4 w-4 shrink-0" />
+                        <span className="truncate">Tomar Foto</span>
                       </Button>
                     </div>
                   </div>
@@ -1027,7 +1021,7 @@ export default function SoyJovenQuieroVotarPage() {
                           fill
                           className="object-contain"
                         />
-                        <div className="absolute top-3 left-3">
+                        <div className="absolute top-2.5 left-2.5">
                           <Badge className="bg-emerald-600 text-white text-[9px] font-black uppercase gap-1">
                             <CheckCircle2 className="h-3 w-3" /> Formulario Cargado
                           </Badge>
@@ -1036,20 +1030,20 @@ export default function SoyJovenQuieroVotarPage() {
                           type="button"
                           variant="destructive"
                           size="icon"
-                          className="absolute top-3 right-3 h-8 w-8 rounded-full shadow-md"
+                          className="absolute top-2.5 right-2.5 h-8 w-8 rounded-full shadow-md"
                           onClick={() => setFotoSolicitudSalida('')}
                         >
                           <X className="h-4 w-4" />
                         </Button>
                       </div>
                     ) : (
-                      <div className="w-full max-w-md h-44 rounded-2xl border-2 border-dashed border-slate-300 bg-white flex flex-col items-center justify-center text-muted-foreground p-4 text-center">
-                        <FileText className="h-10 w-10 mb-2 opacity-30" />
-                        <p className="text-[11px] font-black uppercase">
-                          Sin imagen de Solicitud de Salida
+                      <div className="w-full max-w-md h-32 sm:h-44 rounded-xl sm:rounded-2xl border-2 border-dashed border-slate-300 bg-white flex flex-col items-center justify-center text-muted-foreground p-3 sm:p-4 text-center">
+                        <FileText className="h-8 w-8 sm:h-10 sm:w-10 mb-1.5 opacity-30" />
+                        <p className="text-[10px] sm:text-[11px] font-black uppercase">
+                          Sin imagen de Solicitud de Salida (Opcional)
                         </p>
                         <p className="text-[9px] font-medium mt-0.5">
-                          Seleccione un archivo o use la cámara para capturar el documento físico
+                          Puede enviar el informe sin esta imagen o adjuntarla cuando disponga de ella
                         </p>
                       </div>
                     )}
@@ -1059,28 +1053,29 @@ export default function SoyJovenQuieroVotarPage() {
 
               <Separator />
 
-              {/* 4. FOTOS DE LA ACTIVIDAD REALIZADA */}
-              <div className="space-y-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div className="flex items-center gap-3">
-                    <h3 className="font-black uppercase text-xs text-primary tracking-widest">
-                      4. Fotos de la Actividad Realizada ({fotosActividad.length}/12) *
+              {/* 4. FOTOS DE LA ACTIVIDAD REALIZADA (OPCIONAL) */}
+              <div className="space-y-3.5 sm:space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2">
+                  <div className="flex items-center flex-wrap gap-2">
+                    <h3 className="font-black uppercase text-[11px] sm:text-xs text-primary tracking-wider sm:tracking-widest">
+                      4. Fotos de la Actividad Realizada ({fotosActividad.length}/12) (Opcional)
                     </h3>
-                    <Badge variant="outline" className="text-[9px] font-black uppercase">
-                      EVIDENCIA DE CAMPO
+                    <Badge variant="outline" className="text-[8px] sm:text-[9px] font-black uppercase">
+                      OPCIONAL · EVIDENCIA
                     </Badge>
                   </div>
-                  <p className="text-[10px] font-bold text-primary/70 uppercase">
-                    Máximo 12 fotografías por informe
+                  <p className="text-[9px] sm:text-[10px] font-bold text-primary/70 uppercase">
+                    Hasta 12 fotografías por informe (no obligatorio)
                   </p>
                 </div>
 
-                <div className="flex flex-col sm:flex-row gap-3 max-w-xl">
+                <div className="grid grid-cols-2 gap-2 sm:gap-3 max-w-xl">
                   <label
                     htmlFor="file-fotos-actividad"
-                    className="flex-1 flex items-center justify-center gap-2 h-12 border-2 border-dashed rounded-xl cursor-pointer hover:bg-muted/20 transition-all font-black uppercase text-[10px]"
+                    className="flex items-center justify-center gap-1.5 sm:gap-2 h-11 sm:h-12 px-2 sm:px-4 border-2 border-dashed rounded-xl cursor-pointer hover:bg-muted/20 transition-all font-black uppercase text-[10px] text-center"
                   >
-                    <ImageIcon className="h-4 w-4" /> Seleccionar Fotos de Galería
+                    <ImageIcon className="h-4 w-4 shrink-0" />
+                    <span className="truncate">Galería</span>
                     <Input
                       id="file-fotos-actividad"
                       type="file"
@@ -1093,19 +1088,20 @@ export default function SoyJovenQuieroVotarPage() {
                   <Button
                     type="button"
                     variant="outline"
-                    className="flex-1 h-12 border-2 rounded-xl font-black uppercase text-[10px] gap-2"
+                    className="h-11 sm:h-12 px-2 sm:px-4 border-2 rounded-xl font-black uppercase text-[10px] gap-1.5 sm:gap-2 w-full"
                     onClick={() => startCamera('actividad')}
                   >
-                    <Camera className="h-4 w-4" /> Capturar con Cámara
+                    <Camera className="h-4 w-4 shrink-0" />
+                    <span className="truncate">Usar Cámara</span>
                   </Button>
                 </div>
 
                 {fotosActividad.length > 0 ? (
-                  <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-4 pt-2">
+                  <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5 sm:gap-4 pt-1">
                     {fotosActividad.map((photo, idx) => (
                       <div
                         key={idx}
-                        className="relative aspect-square rounded-2xl overflow-hidden border-2 border-white shadow-lg group bg-slate-100"
+                        className="relative aspect-square rounded-xl sm:rounded-2xl overflow-hidden border-2 border-white shadow-md group bg-slate-100"
                       >
                         <Image
                           src={photo}
@@ -1117,19 +1113,19 @@ export default function SoyJovenQuieroVotarPage() {
                           type="button"
                           variant="destructive"
                           size="icon"
-                          className="absolute top-2 right-2 h-7 w-7 rounded-full opacity-90 group-hover:opacity-100 transition-opacity"
+                          className="absolute top-1.5 right-1.5 h-6 w-6 sm:h-7 sm:w-7 rounded-full opacity-95"
                           onClick={() => removeActividadPhoto(idx)}
                         >
-                          <X className="h-4 w-4" />
+                          <X className="h-3.5 w-3.5" />
                         </Button>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <div className="p-8 rounded-2xl border-2 border-dashed text-center text-muted-foreground bg-muted/5">
-                    <ImageIcon className="h-8 w-8 mx-auto mb-2 opacity-30" />
-                    <p className="text-[11px] font-black uppercase">
-                      Aún no se han cargado fotografías de la actividad realizada
+                  <div className="p-4 sm:p-8 rounded-xl sm:rounded-2xl border-2 border-dashed text-center text-muted-foreground bg-muted/5">
+                    <ImageIcon className="h-7 w-7 sm:h-8 sm:w-8 mx-auto mb-1.5 opacity-30" />
+                    <p className="text-[10px] sm:text-[11px] font-black uppercase">
+                      Sin fotografías cargadas (Opcional)
                     </p>
                   </div>
                 )}
@@ -1140,16 +1136,18 @@ export default function SoyJovenQuieroVotarPage() {
               <Button
                 onClick={handleSave}
                 disabled={isSubmitting || isStorageUploading}
-                className="w-full h-16 bg-black hover:bg-black/90 text-white text-base md:text-lg font-black uppercase rounded-none tracking-[0.15em]"
+                className="w-full min-h-14 sm:h-16 px-4 py-3 bg-black hover:bg-black/90 text-white text-xs sm:text-base md:text-lg font-black uppercase rounded-none tracking-wider sm:tracking-[0.15em] whitespace-normal leading-tight"
               >
                 {isSubmitting || isStorageUploading ? (
-                  <Loader2 className="animate-spin mr-3 h-6 w-6" />
+                  <Loader2 className="animate-spin mr-2 sm:mr-3 h-5 w-5 sm:h-6 sm:w-6 shrink-0" />
                 ) : (
-                  <Send className="mr-3 h-5 w-5" />
+                  <Send className="mr-2 sm:mr-3 h-4 w-4 sm:h-5 sm:w-5 shrink-0" />
                 )}
-                {editingId
-                  ? 'GUARDAR CAMBIOS DEL INFORME'
-                  : 'ENVIAR INFORME CAMPAÑA SOY JOVEN, QUIERO VOTAR'}
+                <span>
+                  {editingId
+                    ? 'GUARDAR CAMBIOS DEL INFORME'
+                    : 'ENVIAR INFORME CAMPAÑA SOY JOVEN'}
+                </span>
               </Button>
             </CardFooter>
           </Card>
@@ -1157,81 +1155,81 @@ export default function SoyJovenQuieroVotarPage() {
 
         {/* ==================== PESTAÑA 2: HISTORIAL Y CONSOLIDADO ==================== */}
         {activeTab === 'historial' && (
-          <div className="space-y-6">
+          <div className="space-y-4 sm:space-y-6">
             {/* Tarjetas de Totales Acumulados */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <Card className="rounded-3xl border-none shadow-md bg-white">
-                <CardContent className="p-6 flex items-center justify-between">
-                  <div>
-                    <p className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+              <Card className="rounded-2xl sm:rounded-3xl border-none shadow-md bg-white">
+                <CardContent className="p-3.5 sm:p-6 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[9px] sm:text-[10px] font-black uppercase text-muted-foreground tracking-wider truncate">
                       Colegios Visitados
                     </p>
-                    <p className="text-3xl font-black text-slate-900 mt-1">
+                    <p className="text-2xl sm:text-3xl font-black text-slate-900 mt-0.5 sm:mt-1">
                       {summaryStats.colegios}
                     </p>
                   </div>
-                  <div className="h-12 w-12 rounded-2xl bg-slate-100 text-slate-800 flex items-center justify-center">
-                    <School className="h-6 w-6" />
+                  <div className="h-9 w-9 sm:h-12 sm:w-12 rounded-xl sm:rounded-2xl bg-slate-100 text-slate-800 flex items-center justify-center shrink-0">
+                    <School className="h-4 w-4 sm:h-6 sm:w-6" />
                   </div>
                 </CardContent>
               </Card>
 
-              <Card className="rounded-3xl border-none shadow-md bg-white">
-                <CardContent className="p-6 flex items-center justify-between">
-                  <div>
-                    <p className="text-[10px] font-black uppercase text-blue-600 tracking-widest">
-                      Formularios Entregados
+              <Card className="rounded-2xl sm:rounded-3xl border-none shadow-md bg-white">
+                <CardContent className="p-3.5 sm:p-6 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[9px] sm:text-[10px] font-black uppercase text-blue-600 tracking-wider truncate">
+                      Entregados
                     </p>
-                    <p className="text-3xl font-black text-blue-700 mt-1">
+                    <p className="text-2xl sm:text-3xl font-black text-blue-700 mt-0.5 sm:mt-1">
                       {summaryStats.entregados}
                     </p>
                   </div>
-                  <div className="h-12 w-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center">
-                    <FileText className="h-6 w-6" />
+                  <div className="h-9 w-9 sm:h-12 sm:w-12 rounded-xl sm:rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                    <FileText className="h-4 w-4 sm:h-6 sm:w-6" />
                   </div>
                 </CardContent>
               </Card>
 
-              <Card className="rounded-3xl border-none shadow-md bg-white">
-                <CardContent className="p-6 flex items-center justify-between">
-                  <div>
-                    <p className="text-[10px] font-black uppercase text-emerald-600 tracking-widest">
-                      Formularios Retirados
+              <Card className="rounded-2xl sm:rounded-3xl border-none shadow-md bg-white">
+                <CardContent className="p-3.5 sm:p-6 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[9px] sm:text-[10px] font-black uppercase text-emerald-600 tracking-wider truncate">
+                      Retirados
                     </p>
-                    <p className="text-3xl font-black text-emerald-700 mt-1">
+                    <p className="text-2xl sm:text-3xl font-black text-emerald-700 mt-0.5 sm:mt-1">
                       {summaryStats.retirados}
                     </p>
                   </div>
-                  <div className="h-12 w-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                    <FileCheck2 className="h-6 w-6" />
+                  <div className="h-9 w-9 sm:h-12 sm:w-12 rounded-xl sm:rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                    <FileCheck2 className="h-4 w-4 sm:h-6 sm:w-6" />
                   </div>
                 </CardContent>
               </Card>
 
-              <Card className="rounded-3xl border-none shadow-md bg-white">
-                <CardContent className="p-6 flex items-center justify-between">
-                  <div>
-                    <p className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">
-                      Informes Enviados
+              <Card className="rounded-2xl sm:rounded-3xl border-none shadow-md bg-white">
+                <CardContent className="p-3.5 sm:p-6 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[9px] sm:text-[10px] font-black uppercase text-muted-foreground tracking-wider truncate">
+                      Informes
                     </p>
-                    <p className="text-3xl font-black text-primary mt-1">
+                    <p className="text-2xl sm:text-3xl font-black text-primary mt-0.5 sm:mt-1">
                       {summaryStats.informes}
                     </p>
                   </div>
-                  <div className="h-12 w-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
-                    <ClipboardList className="h-6 w-6" />
+                  <div className="h-9 w-9 sm:h-12 sm:w-12 rounded-xl sm:rounded-2xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                    <ClipboardList className="h-4 w-4 sm:h-6 sm:w-6" />
                   </div>
                 </CardContent>
               </Card>
             </div>
 
             {/* Barra de Filtros */}
-            <Card className="rounded-3xl border-none shadow-md bg-white">
-              <CardContent className="p-5 flex flex-col md:flex-row gap-4 items-center">
+            <Card className="rounded-2xl sm:rounded-3xl border-none shadow-md bg-white">
+              <CardContent className="p-3.5 sm:p-5 flex flex-col md:flex-row gap-3 sm:gap-4 items-center">
                 <div className="relative flex-1 w-full">
                   <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
-                    placeholder="Buscar por distrito, departamento, colegio o funcionario..."
+                    placeholder="Buscar por distrito, colegio o funcionario..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="pl-10 h-11 rounded-xl border-2 font-bold text-xs uppercase"
@@ -1263,7 +1261,7 @@ export default function SoyJovenQuieroVotarPage() {
                 <Loader2 className="h-8 w-8 animate-spin text-primary" />
               </div>
             ) : filteredInformes.length === 0 ? (
-              <Card className="rounded-3xl border-none shadow-md bg-white p-12 text-center">
+              <Card className="rounded-2xl sm:rounded-3xl border-none shadow-md bg-white p-8 sm:p-12 text-center">
                 <GraduationCap className="h-12 w-12 mx-auto text-muted-foreground opacity-30 mb-3" />
                 <p className="text-sm font-black uppercase text-slate-800">
                   No hay informes registrados aún
@@ -1273,68 +1271,68 @@ export default function SoyJovenQuieroVotarPage() {
                 </p>
               </Card>
             ) : (
-              <div className="grid grid-cols-1 gap-4">
+              <div className="grid grid-cols-1 gap-3 sm:gap-4">
                 {filteredInformes.map((item) => (
                   <Card
                     key={item.id}
-                    className="rounded-3xl border shadow-sm hover:shadow-md transition-all bg-white overflow-hidden"
+                    className="rounded-2xl sm:rounded-3xl border shadow-sm hover:shadow-md transition-all bg-white overflow-hidden"
                   >
-                    <CardContent className="p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-                      <div className="space-y-2 flex-1">
-                        <div className="flex items-center gap-2 flex-wrap">
+                    <CardContent className="p-3.5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-6">
+                      <div className="space-y-2 flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
                           <Badge className="bg-black text-white text-[9px] font-black uppercase">
                             {item.departamento} · {item.distrito}
                           </Badge>
                           <Badge variant="outline" className="text-[9px] font-bold uppercase">
                             📅 {item.fecha_desde} {item.fecha_hasta && item.fecha_hasta !== item.fecha_desde ? `al ${item.fecha_hasta}` : ''}
                           </Badge>
-                          <span className="text-[10px] font-bold text-muted-foreground uppercase">
+                          <span className="text-[10px] font-bold text-muted-foreground uppercase truncate">
                             👤 {item.username || 'FUNCIONARIO'}
                           </span>
                         </div>
 
-                        <div className="grid grid-cols-3 gap-3 pt-2 max-w-xl">
-                          <div className="p-3 rounded-2xl bg-slate-50 border text-center">
-                            <p className="text-[9px] font-black uppercase text-muted-foreground">
-                              Colegios Visitados
+                        <div className="grid grid-cols-3 gap-2 sm:gap-3 pt-1 max-w-xl">
+                          <div className="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-slate-50 border text-center">
+                            <p className="text-[8px] sm:text-[9px] font-black uppercase text-muted-foreground truncate">
+                              Colegios
                             </p>
-                            <p className="text-xl font-black text-slate-900">
+                            <p className="text-lg sm:text-xl font-black text-slate-900">
                               {item.colegios_visitados}
                             </p>
                           </div>
-                          <div className="p-3 rounded-2xl bg-blue-50/60 border border-blue-200 text-center">
-                            <p className="text-[9px] font-black uppercase text-blue-700">
-                              Form. Entregados
+                          <div className="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-blue-50/60 border border-blue-200 text-center">
+                            <p className="text-[8px] sm:text-[9px] font-black uppercase text-blue-700 truncate">
+                              Entregados
                             </p>
-                            <p className="text-xl font-black text-blue-800">
+                            <p className="text-lg sm:text-xl font-black text-blue-800">
                               {item.formularios_entregados}
                             </p>
                           </div>
-                          <div className="p-3 rounded-2xl bg-emerald-50/60 border border-emerald-200 text-center">
-                            <p className="text-[9px] font-black uppercase text-emerald-700">
-                              Form. Retirados
+                          <div className="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-emerald-50/60 border border-emerald-200 text-center">
+                            <p className="text-[8px] sm:text-[9px] font-black uppercase text-emerald-700 truncate">
+                              Retirados
                             </p>
-                            <p className="text-xl font-black text-emerald-800">
+                            <p className="text-lg sm:text-xl font-black text-emerald-800">
                               {item.formularios_retirados}
                             </p>
                           </div>
                         </div>
 
                         {item.detalle_colegios && (
-                          <p className="text-[11px] font-bold text-slate-700 uppercase pt-1">
+                          <p className="text-[11px] font-bold text-slate-700 uppercase pt-1 break-words">
                             🏫 Colegios: <span className="font-medium">{item.detalle_colegios}</span>
                           </p>
                         )}
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <div className="flex flex-wrap items-center gap-2 shrink-0 w-full lg:w-auto">
                         <Button
                           variant="outline"
                           size="sm"
                           onClick={() => setPreviewItem(item)}
-                          className="h-10 rounded-xl font-black uppercase text-[10px] gap-1.5 border-2"
+                          className="h-10 rounded-xl font-black uppercase text-[10px] gap-1.5 border-2 flex-1 sm:flex-initial"
                         >
-                          <Eye className="h-3.5 w-3.5" /> Ver Formulario y Fotos ({(item.fotos_actividad?.length || 0) + (item.foto_solicitud_salida ? 1 : 0)})
+                          <Eye className="h-3.5 w-3.5 shrink-0" /> Fotos ({(item.fotos_actividad?.length || 0) + (item.foto_solicitud_salida ? 1 : 0)})
                         </Button>
                         <Button
                           variant="outline"
@@ -1342,7 +1340,7 @@ export default function SoyJovenQuieroVotarPage() {
                           onClick={() => generatePDF(item)}
                           className="h-10 rounded-xl font-black uppercase text-[10px] gap-1.5 border-2"
                         >
-                          <FileDown className="h-3.5 w-3.5" /> PDF
+                          <FileDown className="h-3.5 w-3.5 shrink-0" /> PDF
                         </Button>
                         {(user?.isAdmin || user?.isOwner || item.usuario_id === user?.uid) && (
                           <Button
@@ -1351,7 +1349,7 @@ export default function SoyJovenQuieroVotarPage() {
                             onClick={() => handleEditInforme(item)}
                             className="h-10 rounded-xl font-black uppercase text-[10px] gap-1.5 border-2"
                           >
-                            <Edit className="h-3.5 w-3.5" /> Editar
+                            <Edit className="h-3.5 w-3.5 shrink-0" /> Editar
                           </Button>
                         )}
                         {(user?.isAdmin || user?.isOwner) && (
@@ -1365,7 +1363,7 @@ export default function SoyJovenQuieroVotarPage() {
                                 <Trash2 className="h-4 w-4" />
                               </Button>
                             </AlertDialogTrigger>
-                            <AlertDialogContent className="rounded-3xl">
+                            <AlertDialogContent className="max-w-[92vw] sm:max-w-md rounded-2xl sm:rounded-3xl">
                               <AlertDialogHeader>
                                 <AlertDialogTitle className="font-black uppercase">
                                   ¿Eliminar este informe de campaña?
@@ -1400,8 +1398,8 @@ export default function SoyJovenQuieroVotarPage() {
 
       {/* MODAL DE CÁMARA */}
       <Dialog open={!!cameraTarget} onOpenChange={(o) => !o && stopCamera()}>
-        <DialogContent className="max-w-md p-0 overflow-hidden border-none bg-black rounded-[2rem]">
-          <DialogHeader className="p-4 bg-black text-white">
+        <DialogContent className="w-[94vw] max-w-md p-0 overflow-hidden border-none bg-black rounded-2xl sm:rounded-[2rem]">
+          <DialogHeader className="p-3.5 sm:p-4 bg-black text-white">
             <DialogTitle className="text-xs font-black uppercase tracking-wider text-center">
               {cameraTarget === 'salida'
                 ? 'Capturar Formulario Físico de Solicitud de Salida'
@@ -1416,18 +1414,18 @@ export default function SoyJovenQuieroVotarPage() {
               playsInline
               className="h-full w-full object-cover"
             />
-            <div className="absolute inset-8 border-2 border-white/20 rounded-xl pointer-events-none border-dashed" />
+            <div className="absolute inset-6 sm:inset-8 border-2 border-white/20 rounded-xl pointer-events-none border-dashed" />
           </div>
-          <DialogFooter className="p-6 bg-black/90 flex flex-row items-center justify-between gap-4">
+          <DialogFooter className="p-4 sm:p-6 bg-black/90 flex flex-row items-center justify-between gap-3 sm:gap-4">
             <Button
               variant="outline"
-              className="rounded-full h-14 w-14 border-white/20 bg-white/10 text-white"
+              className="rounded-full h-12 w-12 sm:h-14 sm:w-14 border-white/20 bg-white/10 text-white shrink-0"
               onClick={stopCamera}
             >
-              <X className="h-6 w-6" />
+              <X className="h-5 w-5 sm:h-6 sm:w-6" />
             </Button>
             <Button
-              className="flex-1 h-14 rounded-full bg-white text-black font-black uppercase text-xs shadow-2xl"
+              className="flex-1 h-12 sm:h-14 rounded-full bg-white text-black font-black uppercase text-xs shadow-2xl"
               onClick={takePhoto}
             >
               CAPTURAR IMAGEN
@@ -1438,24 +1436,24 @@ export default function SoyJovenQuieroVotarPage() {
 
       {/* MODAL VISOR DE FORMULARIO DE SALIDA Y FOTOS DE ACTIVIDAD */}
       <Dialog open={!!previewItem} onOpenChange={(o) => !o && setPreviewItem(null)}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl">
+        <DialogContent className="w-[95vw] max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl sm:rounded-3xl p-4 sm:p-6">
           <DialogHeader>
-            <DialogTitle className="font-black uppercase text-base">
+            <DialogTitle className="font-black uppercase text-sm sm:text-base">
               Respaldo Documental y Fotográfico — {previewItem?.distrito}
             </DialogTitle>
-            <DialogDescription className="text-xs font-bold uppercase">
-              Colegios Visitados: {previewItem?.colegios_visitados} · Entregados: {previewItem?.formularios_entregados} · Retirados: {previewItem?.formularios_retirados}
+            <DialogDescription className="text-[11px] sm:text-xs font-bold uppercase">
+              Colegios: {previewItem?.colegios_visitados} · Entregados: {previewItem?.formularios_entregados} · Retirados: {previewItem?.formularios_retirados}
             </DialogDescription>
           </DialogHeader>
 
           {previewItem && (
-            <div className="space-y-6 py-2">
+            <div className="space-y-5 py-2">
               <div className="space-y-2">
                 <p className="text-xs font-black uppercase text-primary">
                   1. Formulario Físico de Solicitud de Salida
                 </p>
                 {previewItem.foto_solicitud_salida ? (
-                  <div className="relative w-full h-80 rounded-2xl overflow-hidden border bg-black">
+                  <div className="relative w-full h-64 sm:h-80 rounded-2xl overflow-hidden border bg-black">
                     <Image
                       src={previewItem.foto_solicitud_salida}
                       alt="Formulario Solicitud de Salida"
@@ -1472,21 +1470,25 @@ export default function SoyJovenQuieroVotarPage() {
                 <p className="text-xs font-black uppercase text-primary">
                   2. Fotografías de la Actividad Realizada ({previewItem.fotos_actividad?.length || 0})
                 </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {(previewItem.fotos_actividad || []).map((url, i) => (
-                    <div
-                      key={i}
-                      className="relative aspect-[4/3] rounded-2xl overflow-hidden border bg-slate-100"
-                    >
-                      <Image
-                        src={url}
-                        alt={`Actividad ${i + 1}`}
-                        fill
-                        className="object-cover"
-                      />
-                    </div>
-                  ))}
-                </div>
+                {previewItem.fotos_actividad && previewItem.fotos_actividad.length > 0 ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                    {previewItem.fotos_actividad.map((url, i) => (
+                      <div
+                        key={i}
+                        className="relative aspect-[4/3] rounded-2xl overflow-hidden border bg-slate-100"
+                      >
+                        <Image
+                          src={url}
+                          alt={`Actividad ${i + 1}`}
+                          fill
+                          className="object-cover"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">Sin fotografías adjuntas.</p>
+                )}
               </div>
             </div>
           )}

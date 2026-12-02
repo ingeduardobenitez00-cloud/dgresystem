@@ -33,7 +33,7 @@ import {
   CheckCircle2, ImageIcon, ChevronLeft, ChevronRight, Upload, Search, ScanLine,
   FileSpreadsheet, Download, RefreshCw, AlertCircle, Edit, Check, X, FileUp, Sparkles, Filter,
   MapPin, CheckSquare, Layers, FileText, Archive, Zap, ZapOff, RotateCw,
-  Wifi, WifiOff, CloudUpload, HardDrive
+  Wifi, WifiOff, CloudUpload, HardDrive, ZoomIn, ZoomOut, RotateCcw
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { exportLibroToPdf, exportLibroToZip, FolioInfo } from '@/lib/libro-exporter';
@@ -1390,6 +1390,8 @@ function LibroScanner({
   const [uploading, setUploading] = useState<number | null>(null);
   const [bulkProgress, setBulkProgress] = useState<{ done: number; total: number } | null>(null);
   const [viewer, setViewer] = useState<number | null>(null);
+  const [viewerZoom, setViewerZoom] = useState<number>(1);
+  const [viewerRotate, setViewerRotate] = useState<number>(0);
   const [filter, setFilter] = useState<'todos' | 'pendientes' | 'escaneados'>('todos');
   const [liveCameraOpen, setLiveCameraOpen] = useState(false);
   const [liveCameraFolio, setLiveCameraFolio] = useState<number>(libro.folio_desde || 1);
@@ -1971,8 +1973,17 @@ function LibroScanner({
       )}
 
       {/* ===== VISOR ===== */}
-      <Dialog open={viewer !== null} onOpenChange={o => !o && setViewer(null)}>
-        <DialogContent className="max-w-3xl rounded-2xl">
+      <Dialog
+        open={viewer !== null}
+        onOpenChange={o => {
+          if (!o) {
+            setViewer(null);
+            setViewerZoom(1);
+            setViewerRotate(0);
+          }
+        }}
+      >
+        <DialogContent className="max-w-4xl rounded-2xl">
           {viewer !== null && (folios[viewer] || offlineMap[viewer]) && (() => {
             const f = folios[viewer];
             const off = offlineMap[viewer];
@@ -1982,10 +1993,69 @@ function LibroScanner({
             return (
               <>
                 <DialogHeader>
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap pr-6">
                     <DialogTitle className="font-black uppercase flex items-center gap-2">
                       <ImageIcon className="h-5 w-5" /> Folio {viewer}
                     </DialogTitle>
+
+                    {/* Barra de controles de Zoom y Giro */}
+                    <div className="flex items-center gap-1.5 bg-muted/60 p-1 rounded-xl border">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setViewerZoom(z => Math.max(0.5, Number((z - 0.25).toFixed(2))))}
+                        disabled={viewerZoom <= 0.5}
+                        className="h-8 px-2.5 font-black uppercase text-[10px] gap-1 rounded-lg bg-white"
+                        title="Alejar imagen"
+                      >
+                        <ZoomOut className="h-3.5 w-3.5" /> -
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => { setViewerZoom(1); setViewerRotate(0); }}
+                        className="h-8 px-2.5 font-black text-[11px] rounded-lg min-w-[58px]"
+                        title="Restablecer al 100%"
+                      >
+                        {Math.round(viewerZoom * 100)}%
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setViewerZoom(z => Math.min(4, Number((z + 0.25).toFixed(2))))}
+                        disabled={viewerZoom >= 4}
+                        className="h-8 px-2.5 font-black uppercase text-[10px] gap-1 rounded-lg bg-white"
+                        title="Acercar imagen (Zoom)"
+                      >
+                        <ZoomIn className="h-3.5 w-3.5" /> Zoom +
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setViewerRotate(r => (r + 90) % 360)}
+                        className="h-8 px-2.5 font-black uppercase text-[10px] gap-1 rounded-lg bg-white"
+                        title="Girar 90°"
+                      >
+                        <RotateCw className="h-3.5 w-3.5" /> 90°
+                      </Button>
+                      {(viewerZoom !== 1 || viewerRotate !== 0) && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => { setViewerZoom(1); setViewerRotate(0); }}
+                          className="h-8 px-2 font-black uppercase text-[9px] text-muted-foreground hover:text-foreground"
+                          title="Restablecer vista"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                    </div>
+
                     {isLocalOnly && (
                       <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-amber-500 text-black">
                         ⏳ Guardado en este teléfono (Pendiente de subir)
@@ -2000,12 +2070,64 @@ function LibroScanner({
                     ) : null}
                   </DialogDescription>
                 </DialogHeader>
-                <div className="relative bg-black rounded-xl overflow-hidden">
-                  <img src={imgUrl} alt={`Folio ${viewer}`} className="w-full max-h-[65vh] object-contain" />
-                  <button type="button" onClick={() => { const p = numeros.slice().reverse().find(x => x < viewer && (folios[x] || offlineMap[x])); if (p) setViewer(p); }}
-                    className="absolute left-2 top-1/2 -translate-y-1/2 bg-white/80 rounded-full p-2"><ChevronLeft className="h-5 w-5" /></button>
-                  <button type="button" onClick={() => { const nx = numeros.find(x => x > viewer && (folios[x] || offlineMap[x])); if (nx) setViewer(nx); }}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 bg-white/80 rounded-full p-2"><ChevronRight className="h-5 w-5" /></button>
+                <div
+                  className="relative bg-black rounded-xl overflow-auto max-h-[68vh] flex items-center justify-center p-2"
+                  onWheel={(e) => {
+                    if (e.ctrlKey || viewerZoom > 1) {
+                      e.preventDefault();
+                      const delta = e.deltaY < 0 ? 0.25 : -0.25;
+                      setViewerZoom(z => Math.min(4, Math.max(0.5, Number((z + delta).toFixed(2)))));
+                    }
+                  }}
+                >
+                  <div
+                    className="transition-transform duration-150 ease-out flex items-center justify-center"
+                    style={{
+                      width: viewerZoom > 1 ? `${viewerZoom * 100}%` : '100%',
+                    }}
+                  >
+                    <img
+                      src={imgUrl}
+                      alt={`Folio ${viewer}`}
+                      onClick={() => setViewerZoom(z => (z < 2 ? Number((z + 0.5).toFixed(2)) : 1))}
+                      style={{
+                        transform: `rotate(${viewerRotate}deg)`,
+                        cursor: viewerZoom < 2 ? 'zoom-in' : 'zoom-out',
+                      }}
+                      className={cn(
+                        'object-contain transition-transform duration-150',
+                        viewerZoom === 1 ? 'w-full max-h-[64vh]' : 'w-full h-auto'
+                      )}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const p = numeros.slice().reverse().find(x => x < viewer && (folios[x] || offlineMap[x]));
+                      if (p) {
+                        setViewer(p);
+                        setViewerZoom(1);
+                        setViewerRotate(0);
+                      }
+                    }}
+                    className="fixed sm:absolute left-4 top-1/2 -translate-y-1/2 bg-white/90 hover:bg-white shadow-lg rounded-full p-2.5 z-10"
+                  >
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nx = numeros.find(x => x > viewer && (folios[x] || offlineMap[x]));
+                      if (nx) {
+                        setViewer(nx);
+                        setViewerZoom(1);
+                        setViewerRotate(0);
+                      }
+                    }}
+                    className="fixed sm:absolute right-4 top-1/2 -translate-y-1/2 bg-white/90 hover:bg-white shadow-lg rounded-full p-2.5 z-10"
+                  >
+                    <ChevronRight className="h-5 w-5" />
+                  </button>
                 </div>
                 <DialogFooter className="gap-2 flex-wrap sm:justify-between">
                   <div>
