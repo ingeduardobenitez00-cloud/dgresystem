@@ -438,11 +438,30 @@
           <div class="folio-badge-lg" id="scan-folio-status-badge">⚪ FOLIO DISPONIBLE</div>
           <div class="folio-number-giant">FOLIO N° <span id="scan-current-folio">1</span> <span style="font-size:14px; color:var(--muted);">/ <span id="scan-total-folios">200</span></span></div>
 
+          <!-- Verificación Previa en Base de Difuntos del REC (100% Offline con Mini-BD) -->
+          <div id="difunto-check-card" style="background:#070d1c; border:1.5px solid rgba(99,102,241,0.45); border-radius:14px; padding:12px; margin-bottom:12px; text-align:left;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:8px; flex-wrap:wrap;">
+              <div style="font-size:10px; font-weight:900; text-transform:uppercase; color:#a5b4fc; letter-spacing:0.4px;">
+                🔍 PASO 1: VERIFICAR CÉDULA DEL DIFUNTO (BASE REC)
+              </div>
+              <span id="scan-difunto-db-badge" class="pill pill-offline" style="font-size:8px; padding:3px 7px;">SIN DESCARGAR</span>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <input id="scan-difunto-ci" class="input" inputmode="numeric" placeholder="N° DE CÉDULA DEL DIFUNTO..." style="padding:10px 11px; font-size:13px;" onkeydown="if(event.key==='Enter') verifyDifuntoCedulaInApk()" />
+              <button class="btn btn-indigo btn-sm" style="white-space:nowrap; padding:0 14px;" onclick="verifyDifuntoCedulaInApk()">🔍 Verificar</button>
+            </div>
+            <div id="scan-difunto-result" style="margin-top:8px; display:none;"></div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; gap:6px; flex-wrap:wrap;">
+              <span style="font-size:9px; color:var(--muted);">Si el difunto ya está en el REC, no es necesario escanear.</span>
+              <button type="button" class="btn btn-outline btn-sm" style="padding:5px 9px; font-size:9px;" onclick="unlockFolioWithoutCedula()">⚠️ Folio sin C.I. / Ilegible</button>
+            </div>
+          </div>
+
           <div class="preview-frame" id="scan-preview-box">
             <div id="scan-empty-placeholder" style="padding:20px; color:var(--muted);">
               <div style="font-size:38px; margin-bottom:8px;">📷</div>
               <div style="font-size:12px; font-weight:900; text-transform:uppercase; color:#e2e8f0;">Sin imagen en este folio</div>
-              <div style="font-size:10px; margin-top:4px;">Capture la foto del folio y ajústela al tamaño exacto de la hoja.</div>
+              <div style="font-size:10px; margin-top:4px;">Verifique primero la cédula del difunto arriba para habilitar la captura.</div>
             </div>
             <img id="scan-preview-img" src="" alt="Vista previa del folio" style="display:none;" />
           </div>
@@ -452,12 +471,12 @@
           <input type="file" id="gallery-folio-input" accept="image/*" style="display:none;" onchange="handleFolioFilePicked(event)" />
 
           <div style="display:flex; flex-direction:column; gap:8px;">
-            <button class="btn btn-primary" style="padding:16px; font-size:13px;" onclick="openLiveSheetCamera('folio')">
+            <button id="btn-capture-folio-main" class="btn btn-primary" style="padding:16px; font-size:13px;" onclick="attemptFolioCapture('camera')">
               📸 <span id="btn-cam-folio-action">CAPTURAR</span> FOLIO N° <span id="btn-cam-folio-num">1</span> (AJUSTAR HOJA)
             </button>
             <div class="grid-3">
               <button class="btn btn-outline" onclick="changeFolio(-1)">◀ Anterior</button>
-              <button class="btn btn-outline" onclick="document.getElementById('gallery-folio-input').click()">🖼️ Galería</button>
+              <button id="btn-gallery-folio-main" class="btn btn-outline" onclick="attemptFolioCapture('gallery')">🖼️ Galería</button>
               <button class="btn btn-outline" onclick="changeFolio(1)">Siguiente ▶</button>
             </div>
             <div id="folio-existing-actions" style="display:none; grid-template-columns:1fr 1fr; gap:8px;">
@@ -734,6 +753,36 @@
         </div>
       </div>
 
+      <!-- BASE DE DATOS OFFLINE DE DIFUNTOS REC (100 BLOQUES EN EL CELULAR) -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">🪦 Base de Difuntos REC (Offline en el Celular)</div>
+            <div class="card-subtitle">Descargue una vez con Wi-Fi para consultar cédulas de difuntos 100% sin internet antes de escanear folios.</div>
+          </div>
+          <span id="difuntos-db-status-pill" class="pill pill-offline">0/100</span>
+        </div>
+
+        <div style="background:#0b1120; border:1px solid var(--border); border-radius:12px; padding:11px 12px; margin-bottom:10px;">
+          <div style="font-size:11px; font-weight:900; color:#e2e8f0;" id="difuntos-db-summary">Sin bloques descargados aún en el celular</div>
+          <div style="font-size:10px; color:var(--muted); margin-top:3px;" id="difuntos-db-updated">Última descarga: Pendiente</div>
+        </div>
+
+        <div id="difuntos-download-progress-wrap" style="display:none; margin-bottom:10px;">
+          <div style="display:flex; justify-content:space-between; font-size:10px; font-weight:900; color:#34d399; margin-bottom:4px;">
+            <span id="difuntos-download-label">Descargando bloques...</span>
+            <span id="difuntos-download-pct">0%</span>
+          </div>
+          <div class="progress-track">
+            <div id="difuntos-download-bar" class="progress-fill" style="width:0%"></div>
+          </div>
+        </div>
+
+        <button id="btn-download-difuntos-offline" class="btn btn-amber" onclick="downloadDifuntosRecOffline()">
+          📥 DESCARGAR BASE DIFUNTOS REC OFFLINE
+        </button>
+      </div>
+
       <div class="card">
         <div class="card-header">
           <div class="card-title">📦 Cola de Agregados y Editados en el Celular</div>
@@ -952,19 +1001,21 @@
     const FIRESTORE_BASE_URL = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents`;
     const WEB_SERVER_BASE = "https://dgre-tsje.web.app";
     const R2_UPLOAD_ENDPOINT = `${WEB_SERVER_BASE}/api/r2/upload`;
+    const DIFUNTOS_REC_API = `${WEB_SERVER_BASE}/api/difuntos-rec`;
 
     /* ============================================================================
      * MINI BASE DE DATOS LOCAL EN EL DISPOSITIVO (INDEXEDDB: DGREC_MINI_DB_V2)
      * Tablas locales espejo de Firebase:
-     *  - local_users    : Usuarios y credenciales cacheadas para login sin internet
-     *  - local_oficinas : Oficinas del Registro Civil (registros-civiles)
-     *  - local_libros   : Libros de Defunciones (libros-escaneo) [SYNCED | CREATED | UPDATED]
-     *  - local_folios   : Folios de cada libro (1 al 200) [SYNCED | CREATED | UPDATED]
-     *  - local_actas    : Actas de Defunción (actas-defuncion) [SYNCED | CREATED | UPDATED]
-     *  - local_padron   : Caché local de cédulas consultadas
+     *  - local_users           : Usuarios y credenciales cacheadas para login sin internet
+     *  - local_oficinas        : Oficinas del Registro Civil (registros-civiles)
+     *  - local_libros          : Libros de Defunciones (libros-escaneo) [SYNCED | CREATED | UPDATED]
+     *  - local_folios          : Folios de cada libro (1 al 200) [SYNCED | CREATED | UPDATED]
+     *  - local_actas           : Actas de Defunción (actas-defuncion) [SYNCED | CREATED | UPDATED]
+     *  - local_padron          : Caché local de cédulas consultadas
+     *  - local_difuntos_chunks : 100 bloques compactos (00..99) de Difuntos REC para consulta 100% Offline
      * ============================================================================ */
     const IDB_NAME = "DGREC_MINI_DB_V2";
-    const IDB_VERSION = 1;
+    const IDB_VERSION = 2;
     let idbInstance = null;
 
     function openMiniDb() {
@@ -991,6 +1042,9 @@
           }
           if (!db.objectStoreNames.contains("local_padron")) {
             db.createObjectStore("local_padron", { keyPath: "cedula" });
+          }
+          if (!db.objectStoreNames.contains("local_difuntos_chunks")) {
+            db.createObjectStore("local_difuntos_chunks", { keyPath: "chunkId" });
           }
         };
         req.onsuccess = (e) => {
@@ -1055,6 +1109,299 @@
     let currentActaPhotoDataUrl = "";
     let isSyncingNow = false;
     let isOfflineFirstTimeMode = false;
+
+    // Estado de verificación en Base de Difuntos del REC para el folio actual
+    let folioDifuntoCheckStatus = "idle"; // "idle" | "found" | "not_found" | "no_ci"
+    let currentFolioVerifiedCi = "";
+    let isDownloadingDifuntos = false;
+
+    function normalizeCedulaDifunto(raw) {
+      let s = String(raw || "").trim().replace(/[\.\s,-]+/g, "").toUpperCase();
+      if (/^\d+$/.test(s)) s = s.replace(/^0+(?=\d)/, "");
+      return s;
+    }
+
+    function getDifuntoChunkId(ci) {
+      const digits = String(ci || "").replace(/\D/g, "");
+      if (!digits) return "00";
+      return digits.padStart(2, "0").slice(0, 2);
+    }
+
+    async function updateDifuntosOfflineStatusUI() {
+      try {
+        const chunks = await idbGetAll("local_difuntos_chunks");
+        const totalChunks = chunks.length;
+        const totalRecords = chunks.reduce((acc, c) => acc + (Number(c.count) || Object.keys(c.records || {}).length), 0);
+        const manifest = JSON.parse(localStorage.getItem("dgrec_difuntos_manifest") || "null");
+
+        const pill = document.getElementById("difuntos-db-status-pill");
+        const summary = document.getElementById("difuntos-db-summary");
+        const updated = document.getElementById("difuntos-db-updated");
+        const scanBadge = document.getElementById("scan-difunto-db-badge");
+
+        if (pill) {
+          pill.textContent = `${totalChunks}/100 BLOQUES`;
+          pill.className = totalChunks >= 100 ? "pill pill-online" : "pill pill-offline";
+        }
+        if (summary) {
+          summary.textContent = totalChunks > 0
+            ? `${totalRecords.toLocaleString("es-PY")} difuntos guardados en el celular (${totalChunks}/100 bloques)`
+            : "Sin bloques descargados aún en el celular";
+        }
+        if (updated) {
+          updated.textContent = manifest?.downloadedAt
+            ? `Última descarga: ${manifest.downloadedAt}`
+            : "Última descarga: Pendiente (toque el botón amarillo con Wi-Fi)";
+        }
+        if (scanBadge) {
+          if (totalChunks >= 100) {
+            scanBadge.textContent = "🟢 OFFLINE LISTO";
+            scanBadge.className = "pill pill-online";
+          } else if (totalChunks > 0) {
+            scanBadge.textContent = `🟡 PARCIAL (${totalChunks}/100)`;
+            scanBadge.className = "pill pill-offline";
+          } else {
+            scanBadge.textContent = navigator.onLine ? "🌐 CONSULTA ONLINE" : "⚠️ SIN BD OFFLINE";
+            scanBadge.className = "pill pill-offline";
+          }
+        }
+      } catch (e) {
+        console.warn("Error leyendo estado de difuntos offline:", e);
+      }
+    }
+
+    async function downloadDifuntosRecOffline() {
+      if (isDownloadingDifuntos) return;
+      if (!navigator.onLine) {
+        return showToast("🟠 Conéctese a Wi-Fi o datos para descargar la Base de Difuntos REC", "#f59e0b");
+      }
+
+      isDownloadingDifuntos = true;
+      const btn = document.getElementById("btn-download-difuntos-offline");
+      const wrap = document.getElementById("difuntos-download-progress-wrap");
+      const bar = document.getElementById("difuntos-download-bar");
+      const pctEl = document.getElementById("difuntos-download-pct");
+      const lbl = document.getElementById("difuntos-download-label");
+
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "⏳ DESCARGANDO BASE DE DIFUNTOS...";
+      }
+      if (wrap) wrap.style.display = "block";
+
+      try {
+        const manRes = await fetch(`${DIFUNTOS_REC_API}?action=manifest`);
+        const manifest = await manRes.json();
+        if (!manRes.ok || !manifest.ready) {
+          throw new Error(manifest.error || "La base de difuntos aún no fue migrada al servidor");
+        }
+
+        const chunkIds = Array.isArray(manifest.chunks) && manifest.chunks.length > 0
+          ? manifest.chunks
+          : Array.from({ length: 100 }, (_, i) => String(i).padStart(2, "0"));
+
+        let done = 0;
+        const BATCH = 5;
+        for (let i = 0; i < chunkIds.length; i += BATCH) {
+          const slice = chunkIds.slice(i, i + BATCH);
+          await Promise.all(
+            slice.map(async (chunkId) => {
+              const r = await fetch(`${DIFUNTOS_REC_API}?chunk=${chunkId}`);
+              if (!r.ok) throw new Error(`Error descargando bloque ${chunkId}`);
+              const chunkData = await r.json();
+              await idbPut("local_difuntos_chunks", {
+                chunkId,
+                count: chunkData.count || Object.keys(chunkData.records || {}).length,
+                records: chunkData.records || {}
+              });
+              done++;
+              const pct = Math.round((done / chunkIds.length) * 100);
+              if (bar) bar.style.width = `${pct}%`;
+              if (pctEl) pctEl.textContent = `${pct}%`;
+              if (lbl) lbl.textContent = `Bloque ${done} de ${chunkIds.length} guardado en el celular`;
+            })
+          );
+        }
+
+        localStorage.setItem("dgrec_difuntos_manifest", JSON.stringify({
+          ...manifest,
+          downloadedAt: new Date().toLocaleString("es-PY")
+        }));
+
+        await updateDifuntosOfflineStatusUI();
+        showToast(`✅ Base Difuntos REC lista 100% OFFLINE (${(manifest.totalRecords || 0).toLocaleString("es-PY")} registros)`);
+      } catch (err) {
+        showToast("❌ " + (err?.message || "No se pudo descargar la base de difuntos"), "#ef4444");
+      } finally {
+        isDownloadingDifuntos = false;
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "📥 ACTUALIZAR BASE DIFUNTOS REC OFFLINE";
+        }
+      }
+    }
+
+    function resetFolioDifuntoCheck() {
+      folioDifuntoCheckStatus = "idle";
+      currentFolioVerifiedCi = "";
+      const inp = document.getElementById("scan-difunto-ci");
+      const resBox = document.getElementById("scan-difunto-result");
+      if (inp) inp.value = "";
+      if (resBox) {
+        resBox.style.display = "none";
+        resBox.innerHTML = "";
+      }
+      updateFolioCaptureLockUI();
+    }
+
+    function unlockFolioWithoutCedula() {
+      folioDifuntoCheckStatus = "no_ci";
+      currentFolioVerifiedCi = "";
+      const resBox = document.getElementById("scan-difunto-result");
+      if (resBox) {
+        resBox.style.display = "block";
+        resBox.innerHTML = `
+          <div style="background:rgba(245,158,11,0.16); border:1.5px solid #f59e0b; border-radius:10px; padding:10px; color:#fde68a; font-size:11px; font-weight:800;">
+            ⚠️ CAPTURA HABILITADA (FOLIO SIN N° DE CÉDULA / ILEGIBLE)
+          </div>
+        `;
+      }
+      updateFolioCaptureLockUI();
+      showToast("⚠️ Captura habilitada para folio sin cédula", "#f59e0b");
+    }
+
+    function updateFolioCaptureLockUI() {
+      const existingItem = currentBookFoliosMap[currentFolioNum];
+      const unlocked = !!existingItem || folioDifuntoCheckStatus === "not_found" || folioDifuntoCheckStatus === "no_ci";
+      const btnCam = document.getElementById("btn-capture-folio-main");
+      const btnGal = document.getElementById("btn-gallery-folio-main");
+      if (btnCam) {
+        btnCam.style.opacity = unlocked ? "1" : "0.45";
+      }
+      if (btnGal) {
+        btnGal.style.opacity = unlocked ? "1" : "0.45";
+      }
+    }
+
+    async function verifyDifuntoCedulaInApk() {
+      const inp = document.getElementById("scan-difunto-ci");
+      const resBox = document.getElementById("scan-difunto-result");
+      const cleanCi = normalizeCedulaDifunto(inp?.value || "");
+      if (!cleanCi) {
+        return showToast("Ingrese el N° de Cédula del difunto", "#ef4444");
+      }
+
+      const chunkId = getDifuntoChunkId(cleanCi);
+      let foundRecord = null;
+      let sourceLabel = "BASE OFFLINE DEL CELULAR";
+
+      try {
+        let localChunk = await idbGet("local_difuntos_chunks", chunkId);
+
+        if (!localChunk && navigator.onLine) {
+          sourceLabel = "SERVIDOR CENTRAL";
+          const r = await fetch(`${DIFUNTOS_REC_API}?chunk=${chunkId}`);
+          if (r.ok) {
+            const chunkData = await r.json();
+            localChunk = {
+              chunkId,
+              count: chunkData.count || Object.keys(chunkData.records || {}).length,
+              records: chunkData.records || {}
+            };
+            await idbPut("local_difuntos_chunks", localChunk);
+            await updateDifuntosOfflineStatusUI();
+          }
+        }
+
+        if (!localChunk) {
+          if (resBox) {
+            resBox.style.display = "block";
+            resBox.innerHTML = `
+              <div style="background:rgba(245,158,11,0.16); border:1.5px solid #f59e0b; border-radius:10px; padding:10px; color:#fde68a; font-size:11px; font-weight:800;">
+                🟠 Sin internet y la Base de Difuntos REC no fue descargada en este celular.
+                <div style="font-size:10px; font-weight:600; margin-top:4px; color:#cbd5e1;">
+                  Vaya a la pestaña "Mini-BD / Sync" cuando tenga Wi-Fi y toque "Descargar Base Difuntos REC Offline".
+                </div>
+              </div>
+            `;
+          }
+          return showToast("Descargue la Base de Difuntos REC Offline en Mini-BD / Sync", "#f59e0b");
+        }
+
+        foundRecord = localChunk.records?.[cleanCi] || null;
+
+        if (foundRecord) {
+          folioDifuntoCheckStatus = "found";
+          currentFolioVerifiedCi = cleanCi;
+          const details = [
+            foundRecord.n ? `👤 ${foundRecord.n}` : "",
+            foundRecord.f ? `📅 Defunción: ${foundRecord.f}` : "",
+            foundRecord.o ? `🏛️ ${foundRecord.o}` : "",
+            foundRecord.t ? `Tomo ${foundRecord.t}` : "",
+            foundRecord.fo ? `Folio ${foundRecord.fo}` : "",
+            foundRecord.a ? `Acta ${foundRecord.a}` : ""
+          ].filter(Boolean).join(" · ");
+
+          if (resBox) {
+            resBox.style.display = "block";
+            resBox.innerHTML = `
+              <div style="background:rgba(239,68,68,0.18); border:1.5px solid #ef4444; border-radius:12px; padding:11px; color:#fecaca;">
+                <div style="font-size:11px; font-weight:900; text-transform:uppercase; color:#fca5a5;">
+                  ⛔ DATO ENCONTRADO EN BASE DIFUNTOS REC — NO ES NECESARIO ESCANEAR ESTE FOLIO
+                </div>
+                <div style="font-size:11px; font-weight:800; color:#fff; margin-top:5px;">
+                  C.I. N° ${cleanCi}${details ? ` · ${details}` : ""}
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; gap:6px; flex-wrap:wrap;">
+                  <span style="font-size:9px; color:#fca5a5;">Origen: ${sourceLabel}</span>
+                  <button class="btn btn-outline btn-sm" style="padding:6px 10px; font-size:9px;" onclick="resetFolioDifuntoCheck()">🔄 Consultar Otra Cédula</button>
+                </div>
+              </div>
+            `;
+          }
+          updateFolioCaptureLockUI();
+          showToast("⛔ Ya existe en Base Difuntos REC: NO es necesario escanear", "#ef4444");
+        } else {
+          folioDifuntoCheckStatus = "not_found";
+          currentFolioVerifiedCi = cleanCi;
+          if (resBox) {
+            resBox.style.display = "block";
+            resBox.innerHTML = `
+              <div style="background:rgba(16,185,129,0.16); border:1.5px solid #10b981; border-radius:12px; padding:10px; color:#a7f3d0;">
+                <div style="font-size:11px; font-weight:900; text-transform:uppercase; color:#34d399;">
+                  ✅ C.I. N° ${cleanCi} NO FIGURA EN BASE DIFUNTOS REC — CAPTURA HABILITADA
+                </div>
+                <div style="font-size:10px; margin-top:3px; color:#cbd5e1;">
+                  Ya puede presionar "📸 CAPTURAR FOLIO" abajo para fotografiar la hoja. (${sourceLabel})
+                </div>
+              </div>
+            `;
+          }
+          updateFolioCaptureLockUI();
+          showToast("✅ No figura en Base REC: Captura de folio habilitada");
+        }
+      } catch (err) {
+        showToast("❌ Error consultando cédula: " + (err?.message || ""), "#ef4444");
+      }
+    }
+
+    function attemptFolioCapture(mode) {
+      const existingItem = currentBookFoliosMap[currentFolioNum];
+      const unlocked = !!existingItem || folioDifuntoCheckStatus === "not_found" || folioDifuntoCheckStatus === "no_ci";
+      if (!unlocked) {
+        if (folioDifuntoCheckStatus === "found") {
+          return showToast("⛔ Ya figura en Base Difuntos REC: NO es necesario escanear este folio", "#ef4444");
+        }
+        const inp = document.getElementById("scan-difunto-ci");
+        if (inp) inp.focus();
+        return showToast("🔍 Primero consulte el N° de Cédula del difunto arriba", "#f59e0b");
+      }
+      if (mode === "gallery") {
+        document.getElementById("gallery-folio-input").click();
+      } else {
+        openLiveSheetCamera("folio");
+      }
+    }
 
     /* ============================================================================
      * UTILIDADES GENERALES Y HASH SIMPLE DE CREDENCIAL LOCAL
@@ -2025,7 +2372,10 @@
 
       document.getElementById("scan-current-folio").textContent = num;
       document.getElementById("btn-cam-folio-num").textContent = num;
+      resetFolioDifuntoCheck();
       updateCurrentFolioPreview();
+      updateFolioCaptureLockUI();
+      updateDifuntosOfflineStatusUI();
       renderFoliosGrid();
     }
 
@@ -2594,6 +2944,7 @@
           libroNombre: currentBook.nombre_libro || currentBook.tomo,
           oficinaNombre: `N° ${currentBook.registro_civil_numero} - ${currentBook.registro_civil_nombre}`,
           folio: targetFolio,
+          cedula_difunto: currentFolioVerifiedCi || prevFolio?.cedula_difunto || "",
           blob,
           dataUrl,
           cloudUrl: prevFolio?.cloudUrl || "",
@@ -2607,6 +2958,7 @@
 
         await idbPut("local_folios", record);
         await reloadCurrentBookFolios();
+        resetFolioDifuntoCheck();
         showToast(`✅ Folio N° ${targetFolio} ajustado y guardado`);
 
         const total = currentBook.total_folios || 200;
@@ -3226,6 +3578,7 @@
             const folioDoc = {
               folio: item.folio,
               foto: publicUrl,
+              cedula_difunto: item.cedula_difunto || "",
               usuario_id: authSession.uid,
               username: authSession.username || localOperatorName,
               fecha: item.fecha
@@ -3320,6 +3673,7 @@
       updateNetworkUI();
       await renderLoginGate();
       await refreshAllLocalViews();
+      await updateDifuntosOfflineStatusUI();
 
       if (navigator.onLine && authSession && authSession.unlocked) {
         await pullMiniDatabaseFromFirebase(false);

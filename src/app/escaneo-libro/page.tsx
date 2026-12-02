@@ -1396,6 +1396,63 @@ function LibroScanner({
   const [liveCameraOpen, setLiveCameraOpen] = useState(false);
   const [liveCameraFolio, setLiveCameraFolio] = useState<number>(libro.folio_desde || 1);
 
+  // Verificación previa en Base de Datos de Difuntos del REC (por N° de Cédula)
+  const [ciQuery, setCiQuery] = useState('');
+  const [ciChecking, setCiChecking] = useState(false);
+  const [ciCheckResult, setCiCheckResult] = useState<
+    | null
+    | { status: 'found'; cedula: string; record: { n?: string; f?: string; o?: string; t?: string; fo?: string; a?: string; y?: string } }
+    | { status: 'not_found'; cedula: string; databaseReady?: boolean }
+    | { status: 'no_ci' }
+  >(null);
+  const captureEnabled = ciCheckResult?.status === 'not_found' || ciCheckResult?.status === 'no_ci';
+
+  const handleCheckDifuntoRec = async () => {
+    const clean = ciQuery.trim().replace(/[\.\s,-]+/g, '').toUpperCase();
+    if (!clean) {
+      toast({ variant: 'destructive', title: 'Ingrese el N° de Cédula del difunto' });
+      return;
+    }
+    setCiChecking(true);
+    try {
+      const res = await fetch(`/api/difuntos-rec?cedula=${encodeURIComponent(clean)}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Error consultando base de difuntos REC');
+
+      if (data.found) {
+        setCiCheckResult({ status: 'found', cedula: data.cedula || clean, record: data.record || {} });
+        toast({
+          variant: 'destructive',
+          title: '⛔ Difunto ya registrado en la Base del REC',
+          description: 'No es necesario escanear este folio.',
+        });
+      } else {
+        setCiCheckResult({
+          status: 'not_found',
+          cedula: data.cedula || clean,
+          databaseReady: data.databaseReady !== false,
+        });
+        toast({
+          title: '✅ Cédula no encontrada en la Base de Difuntos del REC',
+          description: 'Se ha habilitado la captura del folio.',
+        });
+      }
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Error al consultar Base de Difuntos REC',
+        description: err?.message || 'Verifique su conexión e intente nuevamente.',
+      });
+    } finally {
+      setCiChecking(false);
+    }
+  };
+
+  const resetDifuntoCheck = () => {
+    setCiQuery('');
+    setCiCheckResult(null);
+  };
+
   const cameraRef = useRef<HTMLInputElement>(null);
   const bulkRef = useRef<HTMLInputElement>(null);
   const targetFolio = useRef<number>(1);
@@ -1520,12 +1577,36 @@ function LibroScanner({
     }
   };
 
-  const openLiveCamera = (n: number) => {
+  const openLiveCamera = (n: number, allowBypassForExisting = false) => {
+    const existsAlready = !!folios[n] || !!offlineMap[n];
+    if (!existsAlready && !allowBypassForExisting && !captureEnabled) {
+      toast({
+        variant: 'destructive',
+        title: 'Consulta previa obligatoria',
+        description:
+          ciCheckResult?.status === 'found'
+            ? 'Este difunto YA figura en la Base del REC. No es necesario escanear este folio.'
+            : 'Primero consulte el N° de Cédula del difunto en la Base de Difuntos del REC.',
+      });
+      return;
+    }
     setLiveCameraFolio(n);
     setLiveCameraOpen(true);
   };
 
-  const openNativeCamera = (n: number) => {
+  const openNativeCamera = (n: number, allowBypassForExisting = false) => {
+    const existsAlready = !!folios[n] || !!offlineMap[n];
+    if (!existsAlready && !allowBypassForExisting && !captureEnabled) {
+      toast({
+        variant: 'destructive',
+        title: 'Consulta previa obligatoria',
+        description:
+          ciCheckResult?.status === 'found'
+            ? 'Este difunto YA figura en la Base del REC. No es necesario escanear este folio.'
+            : 'Primero consulte el N° de Cédula del difunto en la Base de Difuntos del REC.',
+      });
+      return;
+    }
     targetFolio.current = n;
     if (typeof window !== 'undefined') {
       sessionStorage.setItem('escaneo_target_folio', String(n));
@@ -1533,15 +1614,15 @@ function LibroScanner({
     cameraRef.current?.click();
   };
 
-  // Si se viene desde el botón "Siguiente" de Agregar Libro, abrir directamente la cámara en vivo
+  // No iniciar cámara automáticamente hasta que el operador consulte la cédula del difunto
   useEffect(() => {
-    if (autoStartCamera) {
+    if (autoStartCamera && captureEnabled) {
       const timer = setTimeout(() => {
         openLiveCamera(libro.folio_desde || 1);
       }, 400);
       return () => clearTimeout(timer);
     }
-  }, [autoStartCamera, libro.folio_desde]);
+  }, [autoStartCamera, captureEnabled, libro.folio_desde]);
 
   const syncCount = useCallback(async (count: number) => {
     if (!firestore) return;
@@ -1567,6 +1648,7 @@ function LibroScanner({
           fecha: new Date().toISOString(),
         });
         await refreshOfflineFolios();
+        resetDifuntoCheck();
         toast({
           title: `💾 Folio ${n} guardado en el teléfono`,
           description: 'Sin internet: Se subirá automáticamente a Cloudflare R2 al restablecer conexión.',
@@ -1597,6 +1679,7 @@ function LibroScanner({
         const data = {
           folio: n,
           foto: publicUrl,
+          cedula_difunto: ciCheckResult?.status === 'not_found' ? ciCheckResult.cedula : '',
           usuario_id: user.uid,
           username: user.profile?.username || user.email || '',
           fecha: new Date().toISOString(),
@@ -1607,6 +1690,8 @@ function LibroScanner({
         if (isNew) {
           await syncCount(Object.keys(folios).length + 1);
         }
+        // Reiniciar la verificación de cédula para el siguiente folio
+        resetDifuntoCheck();
         return isNew;
       } catch (uploadErr: any) {
         console.warn('Subida online falló por inestabilidad de red; guardando localmente:', uploadErr);
@@ -1619,6 +1704,7 @@ function LibroScanner({
           fecha: new Date().toISOString(),
         });
         await refreshOfflineFolios();
+        resetDifuntoCheck();
         toast({
           title: `💾 Folio ${n} respaldado localmente`,
           description: 'La subida falló por mala señal. La foto está segura y lista para sincronizarse.',
@@ -1708,9 +1794,10 @@ function LibroScanner({
         onSaveBlob={async (n, blob) => {
           const isNew = await saveFolio(n, blob);
           toast({ title: `✅ Folio ${n} procesado` });
+          setLiveCameraOpen(false);
           return isNew;
         }}
-        onFallbackNative={(n) => openNativeCamera(n)}
+        onFallbackNative={(n) => openNativeCamera(n, true)}
       />
 
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={handleCamera} />
@@ -1787,30 +1874,185 @@ function LibroScanner({
         )}
       </div>
 
+      {/* VERIFICACIÓN PREVIA EN BASE DE DIFUNTOS DEL REC */}
+      {siguientePendiente && (
+        <Card className="shadow-xl border-2 border-primary/20 rounded-3xl overflow-hidden bg-white">
+          <CardContent className="p-4 sm:p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                  <Search className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-widest text-primary">
+                    Paso 1 · Verificación Previa Obligatoria (Folio N° {siguientePendiente})
+                  </p>
+                  <h3 className="text-sm sm:text-base font-black uppercase text-slate-900">
+                    Consultar N° de Cédula en Base de Difuntos del REC
+                  </h3>
+                </div>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setCiCheckResult({ status: 'no_ci' })}
+                className="text-[10px] font-black uppercase text-muted-foreground hover:text-foreground self-start sm:self-center"
+              >
+                Folio sin N° de C.I. / Ilegible
+              </Button>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <Input
+                value={ciQuery}
+                onChange={(e) => setCiQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleCheckDifuntoRec();
+                }}
+                inputMode="numeric"
+                placeholder="Ingrese N° de Cédula del difunto (ej: 1234567)..."
+                className="h-12 text-base font-black border-2 rounded-xl flex-1 uppercase"
+              />
+              <Button
+                type="button"
+                onClick={handleCheckDifuntoRec}
+                disabled={ciChecking}
+                className="h-12 px-6 rounded-xl font-black uppercase text-xs gap-2 bg-black hover:bg-black/90 text-white shrink-0"
+              >
+                {ciChecking ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+                Verificar en Base REC
+              </Button>
+            </div>
+
+            {ciCheckResult?.status === 'found' && (
+              <div className="rounded-2xl border-2 border-rose-500 bg-rose-50 p-4 space-y-2.5">
+                <div className="flex items-start justify-between gap-3 flex-wrap">
+                  <div className="flex items-start gap-3">
+                    <AlertCircle className="h-6 w-6 text-rose-600 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-xs sm:text-sm font-black uppercase text-rose-800">
+                        ⛔ DATO ENCONTRADO EN LA BASE DE DIFUNTOS DEL REC — NO ES NECESARIO ESCANEAR ESTE FOLIO
+                      </p>
+                      <p className="text-xs font-bold text-rose-900 mt-1">
+                        C.I. N° {ciCheckResult.cedula}
+                        {ciCheckResult.record?.n ? ` · ${ciCheckResult.record.n}` : ''}
+                        {ciCheckResult.record?.f ? ` · Fallecimiento: ${ciCheckResult.record.f}` : ''}
+                      </p>
+                      {(ciCheckResult.record?.o || ciCheckResult.record?.t || ciCheckResult.record?.fo || ciCheckResult.record?.a) && (
+                        <p className="text-[11px] font-semibold text-rose-700 mt-0.5 uppercase">
+                          {[
+                            ciCheckResult.record?.o ? `Oficina: ${ciCheckResult.record.o}` : '',
+                            ciCheckResult.record?.t ? `Tomo: ${ciCheckResult.record.t}` : '',
+                            ciCheckResult.record?.fo ? `Folio: ${ciCheckResult.record.fo}` : '',
+                            ciCheckResult.record?.a ? `Acta: ${ciCheckResult.record.a}` : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={resetDifuntoCheck}
+                    className="font-black uppercase text-[10px] border-rose-400 text-rose-800 hover:bg-rose-100 rounded-xl h-9"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5 mr-1.5" /> Consultar Otra Cédula
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {ciCheckResult?.status === 'not_found' && (
+              <div className="rounded-2xl border-2 border-emerald-500 bg-emerald-50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <CheckCircle2 className="h-6 w-6 text-emerald-600 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-xs sm:text-sm font-black uppercase text-emerald-900">
+                      ✅ C.I. N° {ciCheckResult.cedula} NO FIGURA EN LA BASE DE DIFUNTOS DEL REC
+                    </p>
+                    <p className="text-xs font-bold text-emerald-800 mt-0.5">
+                      Captura habilitada. Proceda a fotografiar el Folio N° {siguientePendiente}.
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  onClick={() => openLiveCamera(siguientePendiente)}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-black uppercase text-xs h-11 px-5 rounded-xl gap-2 shrink-0"
+                >
+                  <Camera className="h-4 w-4" /> Capturar Folio {siguientePendiente}
+                </Button>
+              </div>
+            )}
+
+            {ciCheckResult?.status === 'no_ci' && (
+              <div className="rounded-2xl border-2 border-amber-500 bg-amber-50 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <p className="text-xs font-black uppercase text-amber-900">
+                  ⚠️ Captura habilitada para folio sin N° de Cédula / ilegible (Folio N° {siguientePendiente}).
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => openLiveCamera(siguientePendiente)}
+                    className="bg-amber-600 hover:bg-amber-700 text-white font-black uppercase text-[10px] h-9 rounded-xl gap-1.5"
+                  >
+                    <Camera className="h-3.5 w-3.5" /> Capturar Folio
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={resetDifuntoCheck}
+                    className="font-black uppercase text-[10px] h-9 rounded-xl"
+                  >
+                    Cancelar
+                  </Button>
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
       {/* BANNER PRINCIPAL DE CAPTURA ACTIVA CON CÁMARA */}
       {siguientePendiente ? (
-        <div className="bg-gradient-to-r from-emerald-600 via-emerald-700 to-teal-800 text-white rounded-3xl p-5 md:p-6 shadow-2xl flex flex-col sm:flex-row items-center justify-between gap-4 border border-emerald-500/30">
+        <div className={cn(
+          "text-white rounded-3xl p-5 md:p-6 shadow-2xl flex flex-col sm:flex-row items-center justify-between gap-4 border transition-all",
+          captureEnabled
+            ? "bg-gradient-to-r from-emerald-600 via-emerald-700 to-teal-800 border-emerald-500/30"
+            : "bg-gradient-to-r from-slate-700 via-slate-800 to-slate-900 border-slate-600/40"
+        )}>
           <div className="flex items-center gap-4">
             <div className="h-14 w-14 rounded-2xl bg-white/20 flex items-center justify-center shrink-0 shadow-inner">
-              <Camera className="h-7 w-7 text-white animate-pulse" />
+              <Camera className={cn("h-7 w-7 text-white", captureEnabled && "animate-pulse")} />
             </div>
             <div>
               <p className="text-[10px] font-black uppercase tracking-widest text-emerald-100">
-                Captura Directa con Cámara
+                {captureEnabled ? "Captura Habilitada · Cámara Lista" : "Captura Bloqueada hasta Verificar Cédula"}
               </p>
               <h3 className="text-lg md:text-xl font-black uppercase tracking-tight">
                 Folio Pendiente: N° {siguientePendiente} de {numeros.length}
               </h3>
-              <p className="text-xs text-emerald-100 font-medium">
-                Presione el botón para abrir la cámara en vivo y escanear de forma rápida y continua.
+              <p className="text-xs text-white/80 font-medium">
+                {captureEnabled
+                  ? "Presione el botón para abrir la cámara en vivo y capturar el folio verificado."
+                  : ciCheckResult?.status === 'found'
+                  ? "El difunto consultado ya figura en la Base del REC. No es necesario escanear este folio."
+                  : "Consulte primero el N° de Cédula del difunto arriba para habilitar la captura."}
               </p>
             </div>
           </div>
           <Button
             onClick={() => siguientePendiente && openLiveCamera(siguientePendiente)}
-            className="bg-white text-emerald-950 hover:bg-emerald-50 font-black uppercase text-xs h-12 px-7 rounded-2xl shadow-xl gap-2 shrink-0 w-full sm:w-auto"
+            disabled={!captureEnabled}
+            className="bg-white text-emerald-950 hover:bg-emerald-50 font-black uppercase text-xs h-12 px-7 rounded-2xl shadow-xl gap-2 shrink-0 w-full sm:w-auto disabled:opacity-50"
           >
-            <Camera className="h-5 w-5 text-emerald-600 animate-pulse" /> Abrir Cámara en Vivo (Folio {siguientePendiente})
+            <Camera className="h-5 w-5 text-emerald-600" /> Abrir Cámara en Vivo (Folio {siguientePendiente})
           </Button>
         </div>
       ) : (
@@ -1858,7 +2100,7 @@ function LibroScanner({
         <div className="flex gap-2 flex-wrap">
           <Button
             onClick={() => siguientePendiente && openLiveCamera(siguientePendiente)}
-            disabled={!siguientePendiente || uploading !== null || !!bulkProgress}
+            disabled={!siguientePendiente || !captureEnabled || uploading !== null || !!bulkProgress}
             className="font-black uppercase text-[10px] gap-2 h-11 bg-emerald-600 hover:bg-emerald-700 text-white shadow-md"
           >
             <Camera className="h-4 w-4" /> {siguientePendiente ? `Fotografiar folio ${siguientePendiente} (En Vivo)` : 'Libro completo'}
@@ -1867,7 +2109,7 @@ function LibroScanner({
           <Button
             variant="outline"
             onClick={() => siguientePendiente && openNativeCamera(siguientePendiente)}
-            disabled={!siguientePendiente || uploading !== null || !!bulkProgress}
+            disabled={!siguientePendiente || !captureEnabled || uploading !== null || !!bulkProgress}
             className="font-black uppercase text-[10px] gap-2 h-11"
           >
             <ImageIcon className="h-4 w-4 text-muted-foreground" /> Cámara del sistema / Galería
@@ -2169,7 +2411,7 @@ function LibroScanner({
                         <Trash2 className="h-4 w-4" /> Eliminar
                       </Button>
                     )}
-                    <Button variant="outline" onClick={() => { const n = viewer; setViewer(null); openLiveCamera(n); }} className="font-black uppercase text-[10px] gap-2">
+                    <Button variant="outline" onClick={() => { const n = viewer; setViewer(null); openLiveCamera(n, true); }} className="font-black uppercase text-[10px] gap-2">
                       <Camera className="h-4 w-4" /> Volver a fotografiar en vivo
                     </Button>
                   </div>

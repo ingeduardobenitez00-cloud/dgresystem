@@ -45,3 +45,10 @@ firebase-debug.log
 firestore-debug.log
 .firebase
 .firebase/
+
+# chunks y archivos masivos de datos locales (se alojan en Cloudflare R2, no en GitHub)
+scripts/difuntos-chunks/
+scripts/padron-chunks/
+scripts/*.csv
+scripts/*.xlsx
+scripts/*.xls
